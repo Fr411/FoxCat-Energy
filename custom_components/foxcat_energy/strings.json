@@ -407,6 +407,19 @@
               "heating_hold_s": "Toute augmentation attend ce délai après le dernier changement (anti-yoyo).",
               "heating_import_max_w": "Au-delà de cet import réseau, le décalage baisse sans attendre."
             }
+          },
+          "slope": {
+            "name": "Pente de température",
+            "data": {
+              "slope_salon_sensor": "Température du salon",
+              "slope_house_sensors": "Températures de la maison (pour la moyenne)",
+              "slope_window_min": "Fenêtre de calcul (min)"
+            },
+            "data_description": {
+              "slope_salon_sensor": "Capteur de température du salon (°C). Sert au capteur « Pente de température salon » (°C/h : positif = la pièce se réchauffe).",
+              "slope_house_sensors": "Capteurs de température des pièces : FoxCat en fait la moyenne et en calcule la pente. Un capteur indisponible est ignoré dans la moyenne.",
+              "slope_window_min": "La pente est calculée sur cette durée glissante et n'apparaît qu'après 10 min de mesures (aussi après un redémarrage)."
+            }
           }
         }
       },

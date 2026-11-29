@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 from .. import grid_load
 from .. import heating_boost as heating_logic
 from .. import heating_systems as heating_systems_logic
+from .. import temperature_slope as slope_logic
 from .. import peak_shaving as peak_logic
 from ..const import (
     ACK_IDLE,
@@ -433,6 +434,14 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # (conservée au redémarrage pour pouvoir la restaurer).
         self._heating_system_states: dict[str, heating_logic.HeatingBoostState] = {}
         self.heating_setpoint_tracks: dict[str, dict[str, Any]] = {}
+        # Pente de température (salon et moyenne de la maison) : historique en mémoire uniquement.
+        self._slope_salon = slope_logic.SlopeTracker()
+        self._slope_house = slope_logic.SlopeTracker()
+        self.temperature_slope_view: dict[str, Any] = {
+            "configured": False, "salon_c": None, "house_c": None, "salon_slope_c_h": None,
+            "house_slope_c_h": None, "salon_trend": None, "house_trend": None,
+            "house_sensors_used": 0, "house_sensors_total": 0, "window_min": slope_logic.DEFAULT_WINDOW_MIN,
+        }
         self.heating_boost_view: dict[str, Any] = {
             "offset_c": 0.0,
             "steps": 0,
@@ -1394,6 +1403,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if bool(self.settings.get("regulation_active")):
             await self._evaluate_high_load(self.snapshot(), periodic=True)
         await self._async_run_heating(self.snapshot(), "mise à jour périodique")
+        self._update_temperature_slopes()
         await self.hass.async_add_executor_job(refresh_dashboard_cache, self.hass)
         return self._build_data()
 
@@ -1485,6 +1495,43 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "computed_at": dt_util.now().isoformat(),
             "computed_by": source,
         }
+
+    # MÉTHODE : FoxCatEnergyCoordinator._update_temperature_slopes — Pente de température salon et moyenne maison
+    def _update_temperature_slopes(self) -> None:
+        """Relève les températures et publie leur pente (°C/h) dans ``temperature_slope_view``.
+
+        Ne commande rien. Sans capteur choisi, l'historique est vidé et la vue reste inactive.
+        """
+        try:
+            cfg = slope_logic.SlopeConfig.from_settings(self.settings, self.config)
+            now_ts = dt_util.utcnow().timestamp()
+            salon_c = self._optional_float_state(cfg.salon_sensor)
+            readings = [self._optional_float_state(entity_id) for entity_id in cfg.house_sensors]
+            house_c = slope_logic.mean(readings)
+            if cfg.salon_sensor:
+                self._slope_salon.add(now_ts, salon_c, cfg.window_s)
+            else:
+                self._slope_salon.clear()
+            if cfg.house_sensors:
+                self._slope_house.add(now_ts, house_c, cfg.window_s)
+            else:
+                self._slope_house.clear()
+            salon_slope = self._slope_salon.slope_c_per_h()
+            house_slope = self._slope_house.slope_c_per_h()
+            self.temperature_slope_view = {
+                "configured": bool(cfg.salon_sensor or cfg.house_sensors),
+                "salon_c": None if salon_c is None else round(salon_c, 2),
+                "house_c": None if house_c is None else round(house_c, 2),
+                "salon_slope_c_h": salon_slope,
+                "house_slope_c_h": house_slope,
+                "salon_trend": slope_logic.trend(salon_slope),
+                "house_trend": slope_logic.trend(house_slope),
+                "house_sensors_used": sum(1 for value in readings if value is not None),
+                "house_sensors_total": len(cfg.house_sensors),
+                "window_min": round(cfg.window_s / 60.0),
+            }
+        except Exception:  # pragma: no cover - une mesure ne doit jamais bloquer la mise à jour
+            _LOGGER.warning("Calcul de la pente de température impossible.", exc_info=True)
 
     # MÉTHODE : FoxCatEnergyCoordinator._heating_boost_pending — Le décalage est activé ou doit être rétabli
     def _heating_boost_pending(self) -> bool:
@@ -5387,6 +5434,7 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
                 saved=self.backup_state.get("machines") or {},
             ),
             "heating_boost": {**self.heating_boost_view, "applied_c": self.heating_applied_c},
+            "temperature_slope": dict(self.temperature_slope_view),
             "grid_load": self._grid_load_view(snap),
             "machine_guard": {
                 "active": snap.machine_active,

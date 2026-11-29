@@ -171,6 +171,7 @@ from .trading.virtual_assets.config import (
 from . import grid_load
 from . import heating_boost as heating
 from . import heating_systems as hsys
+from . import temperature_slope as slope
 from . import peak_shaving as peak
 
 
@@ -764,6 +765,13 @@ def _heating_schema() -> vol.Schema:
             vol.Optional(heating.CONF_HEATING_RESERVE_W, default=100): number(0, 1000, 10, "W"),
             vol.Optional(heating.CONF_HEATING_HOLD_S, default=300): number(0, 1800, 30, "s"),
             vol.Optional(heating.CONF_HEATING_IMPORT_MAX_W, default=300): number(0, 2000, 10, "W"),
+            _optional(slope.CONF_SLOPE_SALON_SENSOR): _entity("sensor", "temperature"),
+            vol.Optional(slope.CONF_SLOPE_HOUSE_SENSORS): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", device_class="temperature", multiple=True)
+            ),
+            vol.Optional(slope.CONF_SLOPE_WINDOW_MIN, default=slope.DEFAULT_WINDOW_MIN): number(
+                slope.MIN_WINDOW_MIN, slope.MAX_WINDOW_MIN, 5, "min"
+            ),
         }
     )
 
@@ -859,6 +867,7 @@ _FORM_SECTIONS: dict[str, dict[str, tuple[str, ...]]] = {
             heating.CONF_HEATING_MAX_C, heating.CONF_HEATING_STEP_C, heating.CONF_HEATING_SURPLUS_PER_STEP_W,
             heating.CONF_HEATING_RESERVE_W, heating.CONF_HEATING_HOLD_S, heating.CONF_HEATING_IMPORT_MAX_W,
         ),
+        "slope": (slope.CONF_SLOPE_SALON_SENSOR, slope.CONF_SLOPE_HOUSE_SENSORS, slope.CONF_SLOPE_WINDOW_MIN),
     },
     "peak_shaving": {
         "connection": (

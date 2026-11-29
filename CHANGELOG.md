@@ -1,4 +1,8 @@
-# Changelog — FoxCat Energy V1.7.706
+# Changelog — FoxCat Energy V1.7.707
+
+## V1.7.707
+
+- **Capteurs de pente de température du chauffage (salon et moyenne de la maison).** Nouvelle section « Pente de température » dans Configuration → Équipements → Chauffage → Réglages : capteur de température du salon, capteurs de température des pièces (leur moyenne forme la « température moyenne maison ») et fenêtre de calcul (30 min par défaut, de 10 à 120). Trois capteurs de l'appareil EMS : « Pente de température salon » et « Pente de température moyenne maison » (°C/h, positif = la température monte) et « Température moyenne maison » (°C). La pente est la droite des moindres carrés sur la fenêtre glissante, relevée à chaque mise à jour (30 s) ; elle n'apparaît qu'après 10 min et 3 mesures, et repart de zéro au redémarrage (historique en mémoire). Un capteur de pièce indisponible est ignoré dans la moyenne. Mesure seule : FoxCat ne commande rien avec ces valeurs. Les capteurs sont supposés en °C. Tests : `tests/test_temperature_slope.py` (règles pures). **Non vérifié dans Home Assistant** : formulaire, création des capteurs et relevé périodique.
 
 ## V1.7.706
 

@@ -72,6 +72,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         FoxCatNumericSensor(c, "chauffage_pas_accordes", "Pas accordés", "mdi:stairs-up", "ems", lambda d: d["heating_boost"].get("steps")),
         FoxCatNumericSensor(c, "chauffage_surplus_calcule", "Surplus calculé", "mdi:solar-power-variant", "ems", lambda d: d["heating_boost"].get("surplus_w"), UnitOfPower.WATT, SensorDeviceClass.POWER),
         FoxCatValueSensor(c, "chauffage_statut", "Statut", "mdi:radiator", "ems", lambda d: d["heating_boost"].get("reason"), attributes=lambda d: {"calcule_a": d["heating_boost"].get("computed_at"), "calcule_par": d["heating_boost"].get("computed_by"), "fonction_activee": d["heating_boost"].get("enabled")}),
+        FoxCatNumericSensor(c, "chauffage_pente_temperature_salon", "Pente de température salon", "mdi:thermometer-lines", "ems", lambda d: d["temperature_slope"].get("salon_slope_c_h"), "°C/h", suggested_object_id="foxcat_chauffage_pente_temperature_salon"),
+        FoxCatNumericSensor(c, "chauffage_pente_temperature_moyenne", "Pente de température moyenne maison", "mdi:home-thermometer-outline", "ems", lambda d: d["temperature_slope"].get("house_slope_c_h"), "°C/h", suggested_object_id="foxcat_chauffage_pente_temperature_moyenne"),
+        FoxCatNumericSensor(c, "chauffage_temperature_moyenne", "Température moyenne maison", "mdi:home-thermometer", "ems", lambda d: d["temperature_slope"].get("house_c"), UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, suggested_object_id="foxcat_chauffage_temperature_moyenne"),
         FoxCatValueSensor(c, "statut_delestage", "Statut délestage haute consommation", "mdi:home-lightning-bolt-outline", "ems", lambda d: d["load_shed"].get("reason"), attributes=lambda d: {
             "actif": bool(d["load_shed"].get("active")),
             "active_reglage": d["load_shed"].get("peak_enabled"),
