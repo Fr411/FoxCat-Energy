@@ -1,4 +1,5 @@
 from __future__ import annotations
+from ..timeutil import add_real, elapsed_seconds
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -81,9 +82,9 @@ def _ceil_step(value: datetime, minutes: int = 15) -> datetime:
 # FONCTION : _candidate_starts — Candidate starts
 def _candidate_starts(window: ScheduleWindow, duration: timedelta, step_minutes: int = 15) -> Iterable[datetime]:
     cursor = _ceil_step(window.start, step_minutes)
-    while cursor + duration <= window.end:
+    while add_real(cursor, duration) <= window.end:
         yield cursor
-        cursor += timedelta(minutes=step_minutes)
+        cursor = add_real(cursor, timedelta(minutes=step_minutes))
 
 
 # FONCTION : _parse_forecast_window — Parse forecast window
@@ -129,7 +130,7 @@ def _overlap_ratio(start: datetime, end: datetime, window: ScheduleWindow | None
     overlap_end = min(end, window.end)
     if overlap_end <= overlap_start:
         return 0.0
-    return max(0.0, min(1.0, (overlap_end - overlap_start).total_seconds() / (end - start).total_seconds()))
+    return max(0.0, min(1.0, elapsed_seconds(overlap_end, overlap_start) / elapsed_seconds(end, start)))
 
 
 # FONCTION : _position — Position
@@ -226,7 +227,7 @@ def _best_machine_candidate(
             avg_buy = average_price(import_points, start, duration_h)
             if avg_buy is None:
                 continue
-            end = start + duration
+            end = add_real(start, duration)
             avg_export = average_price(export_points, start, duration_h) if export_points else None
             pos = _position(avg_buy, pmin, pmax)
             solar_overlap = _overlap_ratio(start, end, solar_window) if solar_preference else 0.0
@@ -307,7 +308,7 @@ def build_dynamic_schedule(
 
     last_point = max(p.at for p in points)
     horizon_end = min(last_point + timedelta(hours=1), now + timedelta(hours=36))
-    actual_horizon_h = max((horizon_end - now).total_seconds() / 3600.0, 0.0)
+    actual_horizon_h = max(elapsed_seconds(horizon_end, now) / 3600.0, 0.0)
     solar_window = _parse_forecast_window(now, solar_forecast)
     solar_preference = bool(settings.get("solar_forecast_arbitrage", True))
     valley, peak = _group_price_zones(
@@ -323,8 +324,8 @@ def build_dynamic_schedule(
     for machine in machines:
         duration_h, energy_kwh, duration_source = _machine_profile(machine, learning)
         duration = timedelta(hours=duration_h)
-        current_windows = _machine_windows(machine, now, now + duration + timedelta(minutes=1))
-        user_window_now = any(window.start <= now and now + duration <= window.end for window in current_windows)
+        current_windows = _machine_windows(machine, now, add_real(now, duration + timedelta(minutes=1)))
+        user_window_now = any(window.start <= now and add_real(now, duration) <= window.end for window in current_windows)
         cycle = cycles.get(machine.machine_id, {})
         protected = bool(cycle.get("protected", False))
         avg_power_w = (energy_kwh / duration_h * 1000.0) if energy_kwh is not None and duration_h > 0 else None

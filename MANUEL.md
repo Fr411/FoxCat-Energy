@@ -339,9 +339,19 @@ Mêmes champs que dans l'assistant, plus les réglages de comportement dans les 
 | Température reprise / confort / boost / sécurité | Seuils de chauffe | 43 / 45 / 65 / 68 °C |
 | Cycle minimum | Durée mini d'un cycle | 120 s |
 | Puissance chauffe-eau | Puissance nominale | 1 800 W |
+| Anti-légionelle : programmer un cycle (heures creuses) | Arme **un** cycle ; se désarme tout seul à la fin | Coupé |
+| Anti-légionelle : température du cycle | Consigne du cycle (60 à 70 °C) | 65 °C |
+| Anti-légionelle : maintien minimum | Durée passée à la consigne (jamais moins de 60 min) | 60 min |
 | Agressivité solaire Bihoraire | **Inactif** : sans effet dans cette version | — |
 
-**Conseils** : placez la sonde de sécurité au plus près de la résistance ; ne montez jamais le seuil de sécurité au-dessus de ce que supporte votre chauffe-eau.
+**Conseils** : placez la sonde de sécurité au plus près de la résistance ; ne montez jamais le seuil de sécurité au-dessus de ce que supporte votre chauffe-eau. Depuis la 1.7.709, les consignes de confort et de boost sont automatiquement ramenées à « sécurité − 2 °C » si vous baissez la sécurité (la sécurité elle-même n'est jamais relevée).
+
+**Cycle anti-légionelle (1.7.709).** Il ne se fait **qu'en heures creuses**, avec un contrat bi-horaire :
+1. Vérifiez que la sécurité thermique est au moins à 67 °C (défaut : 68 °C), sinon le cycle à 65 °C est refusé et la raison s'affiche.
+2. Activez **« Anti-légionelle : programmer un cycle (heures creuses) »**. Rien ne chauffe avant les prochaines heures creuses : le cycle apparaît alors dans le Planificateur (voie « Anti-légionelle », début et fin estimés).
+3. En heures creuses, le boiler chauffe jusqu'à la température du cycle, puis la maintient au moins 60 minutes.
+4. À la fin, l'interrupteur se coupe tout seul. Relancez-le quand vous voulez un nouveau cycle (par exemple une fois par semaine).
+Si les heures creuses se terminent avant la fin du maintien, il repart de zéro à la plage suivante. Le cycle est suspendu en mode Manuel ou si la régulation est arrêtée. **Non essayé sur un boiler réel** : surveillez le premier cycle.
 
 ### 7.2 Onduleur (PRI / RRCR)
 
@@ -513,7 +523,7 @@ Installez (via HACS, catégorie Interface) : **`button-card`**, **`apexcharts-ca
 
 ### Dashboard 1.9.0 : vue Planificateur (tablette et mobile)
 
-Choisissez la version **1.9.0 • Tablette** (ou **1.9.0 • Mobile** : tuile « Planificateur » de l'Accueil) dans la liste « Version du dashboard » (une version personnalisée n'est jamais écrasée). L'onglet **Planificateur** de la barre montre : en haut le prix actuel, les prochaines heures creuses (ou la prochaine vallée) et l'économie attendue ; au centre la frise 36 h avec le tarif, puis un couloir par appareil dans l'ordre de priorité (1 Boiler, 2 Lave-vaisselle, 3 Lave-linge, 4 Sèche-linge) ; en bas une carte par appareil avec la décision, le départ prévu et la raison. Zones pointillées = fenêtres autorisées de la machine ; barres pleines = cycle planifié. Le capteur affiche « OBSERVATION » tant que l'interrupteur « … pilote les machines » est coupé. La vue est vide (« Planificateur inactif ») avec un contrat à prix fixe. Pour changer l'ordre de priorité, réglez la priorité de chaque machine dans Équipements → Machines (plus la valeur est haute, plus la machine passe tôt).
+Choisissez la version **1.9.0 • Tablette** (ou **1.9.0 • Mobile** : tuile « Planificateur » de l'Accueil) dans la liste « Version du dashboard » (une version personnalisée n'est jamais écrasée). L'onglet **Planificateur** de la barre montre : en haut le prix actuel, les prochaines heures creuses (ou la prochaine vallée) et l'économie attendue ; au centre la frise 36 h avec le tarif, puis un couloir par appareil dans l'ordre de priorité (1 Boiler, 2 Lave-vaisselle, 3 Lave-linge, 4 Sèche-linge) ; en bas une carte par appareil avec la décision, le départ prévu et la raison. Zones pointillées = fenêtres autorisées de la machine ; barres pleines = cycle planifié. Quand le cycle anti-légionelle est armé, une voie « Anti-légionelle » (rouge) s'ajoute sous le boiler. Le capteur affiche « OBSERVATION » tant que l'interrupteur « … pilote les machines » est coupé. La vue est vide (« Planificateur inactif ») avec un contrat à prix fixe. Pour changer l'ordre de priorité, réglez la priorité de chaque machine dans Équipements → Machines (plus la valeur est haute, plus la machine passe tôt).
 
 ### Carte « Prévision météo · conseil » (1.9.0)
 
@@ -566,6 +576,9 @@ Sauvegardez vos réglages avant d'expérimenter. Dans **Outils de développement
 | Machines allumées alors que le prix est haut, boiler coupé | Mode Backup actif (Internet coupé) | Vérifiez le capteur « Internet en ligne » ; rétablissez la connexion ou coupez l'interrupteur « Mode Backup si Internet coupé » |
 | « Météo • Conseil du jour » reste à « Pas de conseil » | Aucune entité météo choisie, entité sans prévision horaire ni quotidienne, prévision de plus de 3 h, ou interrupteur « Conseil météo (consultatif) » coupé | Choisissez l'entité dans **Configurer → Prévisions et IA** ; vérifiez dans Outils de développement que `weather.get_forecasts` répond ; l'attribut `raison` du capteur donne la cause |
 | Le boiler ne démarre pas en heures creuses alors que l'eau est tiède | Le report météo est activé et le soleil est prévu | Regardez l'attribut `report_detail` de « Conseil boiler » ; coupez l'interrupteur de report, ou montez le plancher de température |
+| Alerte critique « Boiler en surchauffe » alors que l'eau n'est pas si chaude | Sécurité réglée trop bas (avant la 1.7.709, boost et confort pouvaient la dépasser) | Relevez la sécurité à une valeur supportée par votre chauffe-eau ; boost et confort sont ramenés à « sécurité − 2 °C » |
+| Cycle anti-légionelle « Impossible » dans le Planificateur | Contrat sans heures creuses, boiler désactivé ou sécurité à moins de 2 °C de la consigne | Lisez la raison affichée ; relevez la sécurité (au moins 67 °C pour 65 °C) |
+| Un prix en €/MWh ou en centimes donnait des valeurs absurdes | Unité non convertie avant la 1.7.709 | Vérifiez que le capteur déclare bien son unité ; un prix qui reste supérieur à 5 €/kWh est ignoré (voir le journal) |
 | Flux de prix en `DEGRADE` | Plus de prix reçus et tampon épuisé | Rétablissez Internet ou l'intégration de prix ; le boiler reste en repli confort 45 °C |
 | Prix actif à 0 ou « — » | Prix non saisis, capteur indisponible | Vérifiez l'écran **Contrat et réseau** et vos capteurs de prix |
 | Coûts trop élevés ou trop faibles | Case « tout compris » mal réglée | Cochez-la si votre prix inclut réseau, taxes et marge ; décochez sinon |

@@ -5,16 +5,20 @@ fait que lire ``hass.states`` pour des capteurs de mesure.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any, Mapping
 
 from .config import VirtualAssetsConfig, config_from_settings
+from .models import VirtualAssetsError
 from .const import describe_reasons, map_official_reasons
 from .diagnostics import build_diagnostics
 from .input_adapter import build_forecast_slots, build_slot_from_snapshot
 from .profitability import ProfitabilityInputs, analyze_profitability
 from .shadow import ShadowSimulator
 from .state_store import VirtualAssetsStateStore
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def read_float_state(hass: Any, entity_id: str | None) -> float | None:
@@ -44,7 +48,11 @@ class VirtualAssetsRuntime:
 
     def reconfigure(self, settings: Mapping[str, Any] | None) -> None:
         saved = self.dump_state() if self.shadow is not None else None
-        self.config = config_from_settings(settings)
+        try:
+            self.config = config_from_settings(settings)
+        except VirtualAssetsError:
+            _LOGGER.warning("Configuration des actifs virtuels invalide : module désactivé.", exc_info=True)
+            self.config = VirtualAssetsConfig()
         if self.config.enabled and self.config.shadow_mode:
             self.shadow = ShadowSimulator(self.config)
             if saved:
@@ -174,4 +182,9 @@ class VirtualAssetsRuntime:
 
 
 def setup_virtual_assets(settings: Mapping[str, Any] | None) -> VirtualAssetsRuntime:
-    return VirtualAssetsRuntime(config_from_settings(settings))
+    """Crée le module ; une configuration invalide le désactive au lieu de bloquer l'intégration."""
+    try:
+        return VirtualAssetsRuntime(config_from_settings(settings))
+    except VirtualAssetsError:
+        _LOGGER.warning("Configuration des actifs virtuels invalide : module désactivé.", exc_info=True)
+        return VirtualAssetsRuntime(VirtualAssetsConfig())

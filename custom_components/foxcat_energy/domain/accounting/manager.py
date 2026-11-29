@@ -1,4 +1,5 @@
 from __future__ import annotations
+from ..timeutil import elapsed_seconds
 
 from copy import deepcopy
 from datetime import datetime
@@ -279,7 +280,7 @@ class EnergyAccounting:
             self.last_valid_ts = now
             return False
 
-        dt = (now - self.last_valid_ts).total_seconds()
+        dt = elapsed_seconds(now, self.last_valid_ts)
         self.last_valid_ts = now
         if dt <= 0:
             return False

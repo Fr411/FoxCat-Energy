@@ -14,6 +14,7 @@ Le planificateur ne remplace pas les sécurités : un cycle protégé continue t
 tout nouveau départ, et le boiler reste décidé par ``dynamic_boiler_v2``.
 """
 from __future__ import annotations
+from ..timeutil import add_real, elapsed_seconds
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -119,7 +120,7 @@ def build_slots(
 
 def interval_cost(slots: list[Slot], start: datetime, end: datetime) -> float | None:
     """Prix moyen pondéré (€/kWh) entre deux instants ; ``None`` si la courbe ne couvre pas tout."""
-    total = (end - start).total_seconds()
+    total = elapsed_seconds(end, start)
     if total <= 0:
         return None
     covered = 0.0
@@ -127,7 +128,7 @@ def interval_cost(slots: list[Slot], start: datetime, end: datetime) -> float | 
     for slot in slots:
         a, b = max(slot.start, start), min(slot.end, end)
         if b > a:
-            seconds = (b - a).total_seconds()
+            seconds = elapsed_seconds(b, a)
             covered += seconds
             weighted += seconds * slot.price
     if covered < total - 1.0:
@@ -236,8 +237,8 @@ def _solar_share(
         return max(0.0, min(1.0, export_w / power_w))
     if solar_window is None:
         return 0.0
-    overlap_s = (min(end, solar_window.end) - max(start, solar_window.start)).total_seconds()
-    ratio = max(0.0, min(1.0, overlap_s / max((end - start).total_seconds(), 1.0)))
+    overlap_s = elapsed_seconds(min(end, solar_window.end), max(start, solar_window.start))
+    ratio = max(0.0, min(1.0, overlap_s / max(elapsed_seconds(end, start), 1.0)))
     return ratio * max(0.0, min(1.0, confidence_pct / 100.0)) * SOLAR_SHARE_CAP
 
 
@@ -263,7 +264,7 @@ def _candidate_cost(
     step = timedelta(hours=duration_h) / len(parts)
     cost = 0.0
     for index, part in enumerate(parts):
-        grid_price = interval_cost(slots, start + step * index, start + step * (index + 1))
+        grid_price = interval_cost(slots, add_real(start, step * index), add_real(start, step * (index + 1)))
         if grid_price is None:
             return None
         cost += ((1.0 - share) * grid_price + share * solar_price) * energy_kwh * part
@@ -281,7 +282,7 @@ def _contiguous_starts(
     for start in sorted(raw):
         if start < earliest or start > latest:
             continue
-        if any(window.start <= start and start + duration <= window.end for window in windows):
+        if any(window.start <= start and add_real(start, duration) <= window.end for window in windows):
             starts.append(start)
     return starts
 
@@ -311,8 +312,8 @@ def _plan_interruptible(
     for price, a, b in pieces:
         if remaining <= 0:
             break
-        take = min((b - a).total_seconds(), remaining)
-        end = a + timedelta(seconds=take)
+        take = min(elapsed_seconds(b, a), remaining)
+        end = add_real(a, timedelta(seconds=take))
         chosen.append(Segment(a, end, price * power_w / 1000.0 * take / 3600.0))
         remaining -= take
     if remaining > 1.0:
@@ -425,7 +426,7 @@ def build_dynamic_plan(
     if not dynamic_active:
         return base | {"reason": "Planificateur dynamique réservé au tarif dynamique."}
 
-    horizon_end = now + timedelta(hours=MAX_HORIZON_H)
+    horizon_end = add_real(now, timedelta(hours=MAX_HORIZON_H))
     slots = build_slots(import_points, now, horizon_end, band_for)
     if not slots:
         return base | {"active": True, "reason": "Courbe de prix dynamique indisponible."}
@@ -458,7 +459,7 @@ def build_dynamic_plan(
         "current_price_eur_kwh": round(current.price, 6),
         "current_band": current.band,
         "current_rank_pct": round(current.rank_pct, 1),
-        "horizon_hours": round((horizon_end - now).total_seconds() / 3600.0, 2),
+        "horizon_hours": round(elapsed_seconds(horizon_end, now) / 3600.0, 2),
         "price_step_minutes": int(step.total_seconds() // 60),
         "tomorrow_available": bool(tomorrow_available),
         # Courbe compacte : [début (epoch s), prix €/kWh, bande], 144 créneaux au plus.
@@ -494,7 +495,7 @@ def build_dynamic_plan(
         shape = _learned_shape(machine, learning)
         duration = timedelta(hours=duration_h)
         if cycle.get("protected"):
-            end = _as_datetime(cycle.get("expected_end_at"), now + duration)
+            end = _as_datetime(cycle.get("expected_end_at"), add_real(now, duration))
             plan["machines"][mid] = _machine_entry(
                 machine, CONTINUE, True, "Cycle protégé : il va jusqu'au bout",
                 planned_start=now.isoformat(), planned_end=end.isoformat(), duration_source=source,
@@ -536,7 +537,7 @@ def build_dynamic_plan(
         starts = _contiguous_starts(windows=windows, slots=slots, earliest=earliest, latest=latest_start, duration=duration)
         candidates: list[tuple[float, datetime, float]] = []
         for start in starts:
-            end = start + duration
+            end = add_real(start, duration)
             if not _parallel_free(reservations, start, end, power_w, max_parallel_w):
                 continue
             share = _solar_share(
@@ -548,7 +549,7 @@ def build_dynamic_plan(
             )
             if cost is None:
                 continue
-            wait_h = max((start - now).total_seconds() / 3600.0, 0.0)
+            wait_h = max(elapsed_seconds(start, now) / 3600.0, 0.0)
             candidates.append((cost + wait_h * wait_penalty, start, cost))
 
         immediate = next((c for c in candidates if c[1] <= earliest + near and c[1] <= now + near), None)
@@ -590,12 +591,12 @@ def build_dynamic_plan(
             best = immediate
         else:
             decision, allow = WAIT, False
-            wait_h = (best[1] - now).total_seconds() / 3600.0
+            wait_h = elapsed_seconds(best[1], now) / 3600.0
             reason = f"Attendre {wait_h:.1f} h économise {saving:.3f} € ({saving_pct:.0f} %)."
             if stable:
                 reason += " Plan précédent conservé (écart trop faible pour le changer)."
 
-        end = best[1] + duration
+        end = add_real(best[1], duration)
         reservations.append({"start": best[1], "end": end, "power_w": power_w})
         new_state[mid] = best[1].isoformat()
         if decision == WAIT:
