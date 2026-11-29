@@ -512,7 +512,7 @@ SWITCH_DEFINITIONS = {
     "boiler_enabled": ("Boiler géré par FoxCat", "mdi:water-boiler"),
     "boiler_allow_hc": ("Boiler autorisé en heures creuses", "mdi:clock-check-outline"),
     "boiler_hc_wait_failback": ("Boiler : attendre le dernier failback en HC", "mdi:timer-sand"),
-    "boiler_hc_parallel_machines": ("Boiler : chauffer en HC pendant un cycle machine", "mdi:water-boiler-auto"),
+    "boiler_hc_parallel_machines": ("Boiler : chauffer en parallèle des machines (HC ou sous le minimum de confort)", "mdi:water-boiler-auto"),
     "heating_boost_enabled": ("Décalage de consigne solaire", "mdi:radiator"),
     "heating_only_when_empty": ("Uniquement maison vide", "mdi:home-account"),
     "pri_enabled": ("Réduction de puissance onduleur", "mdi:solar-power-variant"),
