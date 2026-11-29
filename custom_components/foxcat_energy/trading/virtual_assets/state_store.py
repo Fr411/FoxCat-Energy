@@ -1,5 +1,6 @@
 """Persistance et reprise sécurisée des états simulés (Virtual Assets Core)."""
 from __future__ import annotations
+from ...domain.timeutil import elapsed_seconds
 
 from datetime import datetime
 from typing import Any
@@ -28,7 +29,7 @@ class VirtualAssetsStateStore:
             self.last_processed_ts = current_ts
             return True, 0.0, "initial_step"
 
-        delta_s = (current_ts - self.last_processed_ts).total_seconds()
+        delta_s = elapsed_seconds(current_ts, self.last_processed_ts)
         if delta_s == 0:
             self.duplicates_ignored += 1
             return False, 0.0, "duplicate_timestamp"

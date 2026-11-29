@@ -113,6 +113,16 @@ def _setting_number(settings: Mapping[str, Any], key: str, default: float) -> fl
     return require_number(key, value)
 
 
+def _reserve_within_bounds(reserve_pct: float) -> float:
+    """Ramène la réserve dans [SoC minimum, SoC maximum] : le formulaire accepte 0-100 %, pas le simulateur.
+
+    Sans cette borne, une réserve de 0 à 9 % (SoC minimum : 10 %) faisait lever ``VirtualAssetsError``
+    au démarrage et mettait toute l'intégration hors ligne.
+    """
+    spec = BatterySpec()
+    return min(max(reserve_pct, spec.min_soc_pct), spec.max_soc_pct)
+
+
 def config_from_settings(settings: Mapping[str, Any] | None) -> VirtualAssetsConfig:
     """Build a validated simulator configuration; enablement is opt-in and strict."""
     values = settings if isinstance(settings, Mapping) else {}
@@ -122,7 +132,7 @@ def config_from_settings(settings: Mapping[str, Any] | None) -> VirtualAssetsCon
         max_discharge_kw=_setting_number(values, CONF_BATTERY_MAX_DISCHARGE, 5.0),
         charge_efficiency=_setting_number(values, CONF_BATTERY_CHARGE_EFFICIENCY, 95.0) / 100.0,
         discharge_efficiency=_setting_number(values, CONF_BATTERY_DISCHARGE_EFFICIENCY, 95.0) / 100.0,
-        reserve_soc_pct=_setting_number(values, CONF_BATTERY_RESERVE, 20.0),
+        reserve_soc_pct=_reserve_within_bounds(_setting_number(values, CONF_BATTERY_RESERVE, 20.0)),
     )
     ev = None
     if values.get(CONF_EV_ENABLED) is True:

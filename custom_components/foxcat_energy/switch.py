@@ -15,7 +15,7 @@ from .domain.loads.machines import MachineDefinition
 
 # FONCTION : _device_for — Device for
 def _device_for(key: str) -> str:
-    if key.startswith("boiler") or key == "agressivite_ecs":
+    if key.startswith(("boiler", "antilegionella")) or key == "agressivite_ecs":
         return "boiler"
     if key.startswith("pri"):
         return "pri"

@@ -181,7 +181,7 @@ from ..domain.engine import pri_feedback as pri_feedback_logic
 from ..domain.engine import boiler_probe as probe_logic
 from ..domain.engine import runtime_rules as rules
 from ..domain import health as health_logic
-from ..domain.tariff.tariff import distribution_period, price_status, tariff_boundaries, tariff_period
+from ..domain.tariff.tariff import distribution_period, is_offpeak, price_status, tariff_boundaries, tariff_period
 from ..domain.pricing.economic_optimizer import (
     PricePoint,
     build_hphc_points,
@@ -221,6 +221,9 @@ from ..domain.pricing import price_buffer
 from ..domain.loads.flexible_load_planner import build_flexible_load_plan
 from ..domain.pricing.dynamic_planner import boiler_lane, build_dynamic_plan
 from ..domain.pricing.bihoraire_planner import build_bihoraire_plan
+from ..domain.engine.boiler_limits import reconcile_boiler_temperatures
+from ..domain.tariff.price_units import normalize_price
+from ..domain.engine import antilegionella as al_logic
 from ..domain.pricing.boiler_plan import plan_boiler_hc
 from ..trading.vpp import evaluate_trade, evaluate_v2h
 from ..dashboard.dashboard import cached_dashboard_status, refresh_dashboard_cache
@@ -420,6 +423,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._valid_frames_after_reset = 0
         self._dynamic_plan_state: dict[str, str] = {}
         self._bihoraire_plan_state: dict[str, str] = {}
+        self._price_unit_warned: set[str] = set()
+        self._al_state: dict[str, Any] = al_logic.initial_state()
+        self._al_last_done: str | None = None
         # Synchronisation plan ↔ prises : dernière signature vue et instant de la dernière réconciliation déclenchée.
         self._socket_plan_prev: dict[str, tuple[bool, bool, bool]] | None = None
         self._socket_sync_at: float = 0.0
@@ -630,7 +636,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if stored.get("entry_option_settings") != option_settings:
                 self.settings.update(option_settings)
             self._entry_options_snapshot = option_settings
+            reconcile_boiler_temperatures(self.settings)
             self.accounting.restore(stored.get("accounting"))
+            self._al_last_done = stored.get("antilegionella_last_done_at") or None
             self.virtual_assets.reconfigure({**self.config, **self.settings})
             self.virtual_assets.restore_state(stored.get("virtual_assets"))
             self.machine_learning.restore(stored.get("machine_learning"))
@@ -774,6 +782,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._store.async_save(
             {
                 "settings": self.settings,
+                "antilegionella_last_done_at": self._al_last_done,
                 "entry_option_settings": self._entry_options_snapshot,
                 "accounting": self.accounting.dump(),
                 "virtual_assets": self.virtual_assets.dump_state(),
@@ -1656,6 +1665,62 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (TypeError, ValueError):
             return None
 
+    # MÉTHODE : FoxCatEnergyCoordinator._boost_setpoint — Consigne de boost (relevée pendant un cycle anti-légionelle)
+    def _boost_setpoint(self) -> float:
+        boost = float(self.settings["boiler_temp_boost_c"])
+        if self._al_state.get("active"):
+            return max(boost, al_logic.target_temperature(self.settings))
+        return boost
+
+    # MÉTHODE : FoxCatEnergyCoordinator._antilegionella_tick — Avance le cycle anti-légionelle d'une trame
+    async def _antilegionella_tick(self, snapshot: EnergySnapshot) -> None:
+        dims = tariff_dimensions(self.settings)
+        has_offpeak = bool(dims.structure == TARIFF_STRUCTURE_TOU and not dims.dynamic)
+        now = dt_util.now()
+        temp = snapshot.boiler_temp_c if snapshot.valid and not self._boiler_probe_blocked() else None
+        new = al_logic.step(
+            self._al_state,
+            now_ts=now.timestamp(),
+            settings=self.settings,
+            temp_c=temp,
+            in_offpeak=bool(has_offpeak and is_offpeak(now, self.settings)),
+            has_offpeak=has_offpeak,
+        )
+        if new["active"] and (
+            str(self.settings.get("mode")) == MODE_MANUAL or not bool(self.settings.get("regulation_active"))
+        ):
+            new = {**new, "phase": al_logic.ATTENTE_HC, "hold_s": 0.0, "active": False,
+                   "reason": "Mode Manuel ou régulation arrêtée : cycle anti-légionelle suspendu."}
+        self._al_state = new
+        if new["disarm"]:
+            self._al_last_done = now.isoformat()
+            await self.async_set_setting(al_logic.KEY_ENABLED, False)
+            await self._async_save()
+
+    # MÉTHODE : FoxCatEnergyCoordinator._price_float_state — Prix d'un capteur converti en €/kWh
+    def _price_float_state(self, entity_id: str | None) -> float | None:
+        """Prix d'un capteur en €/kWh : unité (€/MWh, c€/kWh) convertie, valeur invraisemblable refusée."""
+        raw = self._optional_float_state(entity_id)
+        if raw is None:
+            return None
+        state = self.hass.states.get(entity_id) if entity_id else None
+        unit = (getattr(state, "attributes", None) or {}).get("unit_of_measurement")
+        value = normalize_price(raw, unit)
+        if value is None and entity_id not in self._price_unit_warned:
+            self._price_unit_warned.add(entity_id)
+            _LOGGER.warning(
+                "Prix invraisemblable sur %s (%s %s) : valeur ignorée. Un prix doit être en €/kWh, €/MWh ou c€/kWh.",
+                entity_id, raw, unit or "",
+            )
+        return value
+
+    def _export_sign_factor(self, source_entity: str | None = None) -> float:
+        """+1 si le capteur d'injection est positif quand on est payé, -1 si « négatif = rémunération »."""
+        if "luminus_luminus_dynamic" in str(source_entity or "").lower():
+            return 1.0
+        convention = str(self.config.get(CONF_DYNAMIC_EXPORT_SIGN_CONVENTION, DYNAMIC_EXPORT_POSITIVE_IS_REVENUE))
+        return 1.0 if convention == DYNAMIC_EXPORT_POSITIVE_IS_REVENUE else -1.0
+
     # MÉTHODE : FoxCatEnergyCoordinator._is_on — Is on
     def _is_on(self, entity_id: str | None) -> bool:
         state = self.hass.states.get(entity_id) if entity_id else None
@@ -1845,7 +1910,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # MÉTHODE : FoxCatEnergyCoordinator.prices — Prices
     def prices(self) -> dict[str, Any]:
         now=dt_util.now(); dims=tariff_dimensions(self.settings); regime=compatibility_tariff_regime(self.settings)
-        cur=self._optional_float_state(self.config.get(CONF_PRICE_CURRENT) or self.config.get(CONF_TARIFF_MONO_PRICE_SENSOR)); nxt=self._optional_float_state(self.config.get(CONF_PRICE_NEXT)); inj=self._optional_float_state(self.config.get(CONF_PRICE_INJECTION))
+        cur=self._price_float_state(self.config.get(CONF_PRICE_CURRENT) or self.config.get(CONF_TARIFF_MONO_PRICE_SENSOR)); nxt=self._price_float_state(self.config.get(CONF_PRICE_NEXT)); inj=self._price_float_state(self.config.get(CONF_PRICE_INJECTION))
+        if inj is not None: inj=self._export_sign_factor(self.config.get(CONF_PRICE_INJECTION))*inj
         live_price_ok=cur is not None
         if self._price_buffer_enabled():
             # Hors ligne : on lit le tampon local plutôt que de perdre le prix.
@@ -1854,7 +1920,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if inj is None: inj=price_buffer.current_price(self.price_backup.get("export"),now)
         price_feed=price_buffer.feed_status(uses_market_prices=self._price_buffer_enabled(),live_ok=live_price_ok,store=self.price_backup.get("import"),now=now)
         self._log_price_feed(price_feed)
-        hp=self._optional_float_state(self.config.get(CONF_TARIFF_HP_PRICE_SENSOR)); hc=self._optional_float_state(self.config.get(CONF_TARIFF_HC_PRICE_SENSOR))
+        hp=self._price_float_state(self.config.get(CONF_TARIFF_HP_PRICE_SENSOR)); hc=self._price_float_state(self.config.get(CONF_TARIFF_HC_PRICE_SENSOR))
         hp=float(self.settings.get(CONF_TARIFF_HP_PRICE,.35)) if dims.price_source==PRICE_SOURCE_CONTRACT else hp
         hc=float(self.settings.get(CONF_TARIFF_HC_PRICE,.25)) if dims.price_source==PRICE_SOURCE_CONTRACT else hc
         hp,hc=hp_hc_final_prices(hp,hc,now,self.settings)
@@ -1866,9 +1932,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if dims.network_policy in {NETWORK_POLICY_NOT_VALUED,NETWORK_POLICY_ZERO_INJECTION}: export_value=0.0
         elif dims.network_policy==NETWORK_POLICY_BILLED_EXPORT: export_value=inj if dims.dynamic else float(self.settings.get(CONF_TARIFF_FIXED_INJECTION_PRICE,0))
         else: export_value=inj if dims.dynamic else float(self.settings.get(CONF_TARIFF_FIXED_INJECTION_PRICE,0))
-        minimum = self._optional_float_state(self.config.get(CONF_PRICE_MIN_TODAY))
-        maximum = self._optional_float_state(self.config.get(CONF_PRICE_MAX_TODAY))
-        average = self._optional_float_state(self.config.get(CONF_PRICE_AVG_TODAY))
+        minimum = self._price_float_state(self.config.get(CONF_PRICE_MIN_TODAY))
+        maximum = self._price_float_state(self.config.get(CONF_PRICE_MAX_TODAY))
+        average = self._price_float_state(self.config.get(CONF_PRICE_AVG_TODAY))
         return {
             "current": cur,
             "next": nxt,
@@ -1880,9 +1946,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "min_today": minimum,
             "max_today": maximum,
             "avg_today": average,
-            "min_tomorrow": self._optional_float_state(self.config.get(CONF_PRICE_MIN_TOMORROW)),
-            "max_tomorrow": self._optional_float_state(self.config.get(CONF_PRICE_MAX_TOMORROW)),
-            "avg_tomorrow": self._optional_float_state(self.config.get(CONF_PRICE_AVG_TOMORROW)),
+            "min_tomorrow": self._price_float_state(self.config.get(CONF_PRICE_MIN_TOMORROW)),
+            "max_tomorrow": self._price_float_state(self.config.get(CONF_PRICE_MAX_TOMORROW)),
+            "avg_tomorrow": self._price_float_state(self.config.get(CONF_PRICE_AVG_TOMORROW)),
             "price_source": dims.price_source,
             "tariff_structure": dims.structure,
             "distribution_profile": dims.distribution_profile,
@@ -2197,12 +2263,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             preferred_price_keys=("injection",),
         )
         # Même convention effective que prices(), avec détection Luminus Dynamic.
-        source_name = str(source_entity or "").lower()
-        if "luminus_luminus_dynamic" in source_name:
-            export_sign = DYNAMIC_EXPORT_POSITIVE_IS_REVENUE
-        else:
-            export_sign = str(self.config.get(CONF_DYNAMIC_EXPORT_SIGN_CONVENTION, DYNAMIC_EXPORT_POSITIVE_IS_REVENUE))
-        factor = 1.0 if export_sign == DYNAMIC_EXPORT_POSITIVE_IS_REVENUE else -1.0
+        factor = self._export_sign_factor(source_entity)
         normalised = [PricePoint(p.at, factor * float(p.price), "DYNAMIC_EXPORT") for p in raw]
         current = prices.get("export_value")
         if isinstance(current, (int, float)):
@@ -2390,6 +2451,15 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 mode=str(self.settings.get("mode")),
             )
             bihoraire_plan["boiler"] = boiler_lane(None, hc_windows, source="HEURES_CREUSES", schedule=boiler_schedule)
+            bihoraire_plan["antilegionella"] = al_logic.plan(
+                self._al_state,
+                now_ts=now.timestamp(),
+                settings=self.settings,
+                temp_c=snap.boiler_temp_c if getattr(snap, "boiler_temp_c", None) is not None else None,
+                hc_ranges=hc_ranges if self.settings.get("boiler_allow_hc", True) else [],
+                heat_rate_c_per_h=float(self.settings.get("boiler_heat_rate_c_per_h", 6.0) or 6.0),
+                last_done_at=self._al_last_done,
+            )
         bihoraire_plan["pilot"] = bool(
             bihoraire_plan.get("ready")
             and str(self.settings.get("mode")) != MODE_MANUAL
@@ -2707,6 +2777,13 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self.settings[key] = value
 
+        if key in {"boiler_temp_safety_c", "boiler_temp_boost_c", "boiler_temp_normal_c"}:
+            capped = reconcile_boiler_temperatures(self.settings)
+            if capped:
+                names = ", ".join(f"{k}={v:.1f}→{self.settings[k]:.1f} °C" for k, v in capped.items())
+                self.core_state["last_reason"] = f"Réglage ramené sous la sécurité du boiler ({names})."
+                _LOGGER.warning("Températures boiler incohérentes avec la sécurité : %s", names)
+
         if key == "regulation_active":
             if value:
                 self.reset_core("Régulation FoxCat activée : acquisition requise.")
@@ -2780,6 +2857,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         was_pri_enabled = bool(self.settings.get("pri_enabled"))
         was_boiler_on = self.snapshot().boiler_on
         self.settings.update(values)
+        reconcile_boiler_temperatures(self.settings)
         self._normalize_machine_modes()
         if not bool(self.settings.get("device_meter_enabled", True)):
             self.settings["regulation_active"] = False
@@ -3135,6 +3213,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # MÉTHODE : FoxCatEnergyCoordinator._core_process_frame — Core process frame
     async def _core_process_frame(self, snapshot: EnergySnapshot) -> None:
         self._expire_boiler_override()
+        await self._antilegionella_tick(snapshot)
         if not snapshot.valid:
             self.reset_core("Mesures énergétiques invalides : aucune décision autorisée.")
             return
@@ -3284,6 +3363,14 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
 
         if (
+            self._al_state.get("active")
+            and mode != MODE_MANUAL
+            and intent.origin not in {"SECURITE", "UTILISATEUR", "PEAK_SHAVING", "V2H_INTERLOCK"}
+        ):
+            # Cycle anti-légionelle : en heures creuses, consigne relevée tant que le maintien n'est pas atteint.
+            intent = BoilerIntent(BOILER_BOOST_65, f"Anti-légionelle : {self._al_state.get('reason', '')}", "ANTILEGIONELLE")
+
+        if (
             intent.origin != "UTILISATEUR"
             and intent.action in {BOILER_HEAT_45, BOILER_BOOST_65}
             and str(self.settings.get("network_policy", NETWORK_POLICY_COMPENSATION)) != NETWORK_POLICY_COMPENSATION
@@ -3323,7 +3410,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.reset_core(f"{intent.reason} Boiler déjà arrêté.")
             return
         if intent.action in {BOILER_HEAT_45, BOILER_BOOST_65} and snapshot.boiler_on:
-            desired = float(self.settings["boiler_temp_normal_c"] if intent.action == BOILER_HEAT_45 else self.settings["boiler_temp_boost_c"])
+            desired = float(self.settings["boiler_temp_normal_c"] if intent.action == BOILER_HEAT_45 else self._boost_setpoint())
             if abs(snapshot.boiler_setpoint_c - desired) < 0.6:
                 self.reset_core(f"{intent.reason} Consigne déjà appliquée.")
                 return
@@ -3343,7 +3430,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif action in {"ECS_MODULE_ON_45", "ECS_MODULE_ON_65", "BOILER_ON_45", "BOILER_ON_45_GARANTIE", "BOILER_ON_45_PRICE"}:
             direction_ok = snapshot.grid_net_w <= reference - delta * 0.50
         elif action == "ECS_MODULE_UPGRADE_65":
-            direction_ok = snapshot.boiler_on and snapshot.boiler_setpoint_c >= float(self.settings["boiler_temp_boost_c"]) - 1
+            direction_ok = snapshot.boiler_on and snapshot.boiler_setpoint_c >= self._boost_setpoint() - 1
         ok = error <= tolerance or direction_ok
         self.core_state["ack_error"] = error
         self.core_state["ack"] = ACK_OK if ok else ACK_NOK
@@ -3466,7 +3553,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "climate", "set_hvac_mode", {"entity_id": climate, "hvac_mode": "off"}
                     )
                 else:
-                    target = float(self.settings["boiler_temp_normal_c"] if action == BOILER_HEAT_45 else self.settings["boiler_temp_boost_c"])
+                    target = float(self.settings["boiler_temp_normal_c"] if action == BOILER_HEAT_45 else self._boost_setpoint())
                     ok = await self._async_ems_service_call(
                         "climate", "set_temperature", {"entity_id": climate, "temperature": target}
                     )
@@ -3507,7 +3594,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 command_boost = command in {"ECS_MODULE_ON_65", "ECS_MODULE_UPGRADE_65", "ECS_MODULE_SET_65"}
                 logical_ok = climate_state == "off" if command_off else climate_state == "heat"
                 if command_boost and not command_off:
-                    logical_ok = logical_ok and setpoint >= float(self.settings["boiler_temp_boost_c"]) - 1
+                    logical_ok = logical_ok and setpoint >= self._boost_setpoint() - 1
                 physical_ok = (not snap.boiler_on) if command_off else snap.boiler_on
                 if logical_ok and physical_ok:
                     self.core_state["execution_status"] = "OK"
@@ -3579,7 +3666,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             else:
                 boost = command in {"ECS_MODULE_ON_65", "ECS_MODULE_UPGRADE_65", "ECS_MODULE_SET_65"}
-                temp = float(self.settings["boiler_temp_boost_c"] if boost else self.settings["boiler_temp_normal_c"])
+                temp = float(self._boost_setpoint() if boost else self.settings["boiler_temp_normal_c"])
                 if await self._async_ems_service_call(
                     "climate", "set_temperature", {"entity_id": climate, "temperature": temp}
                 ):

@@ -7,6 +7,7 @@ ainsi être rejoué après coup (comparateur). Le ledger historique reste inchan
 Module pur : aucune dépendance à Home Assistant.
 """
 from __future__ import annotations
+from ..timeutil import add_real, elapsed_seconds
 
 from datetime import datetime, timedelta
 from typing import Any
@@ -56,11 +57,11 @@ class ConsumptionSeries:
         self.last_valid_ts = now
         if previous is None:
             return False
-        dt = (now - previous).total_seconds()
+        dt = elapsed_seconds(now, previous)
         if dt <= 0:
             return False
         if dt > MAX_INTEGRATION_GAP_S:
-            previous = now - timedelta(seconds=MAX_INTEGRATION_GAP_S)
+            previous = add_real(now, timedelta(seconds=-MAX_INTEGRATION_GAP_S))
 
         imp_w = max(float(snapshot.import_w), 0.0)
         exp_w = max(float(snapshot.export_w), 0.0)
@@ -71,9 +72,9 @@ class ConsumptionSeries:
 
         cursor = previous
         while cursor < now:
-            boundary = slot_start(cursor) + timedelta(seconds=SLOT_SECONDS)
+            boundary = add_real(slot_start(cursor), timedelta(seconds=SLOT_SECONDS))
             end = min(boundary, now)
-            seconds = (end - cursor).total_seconds()
+            seconds = elapsed_seconds(end, cursor)
             if seconds > 0:
                 self._add(slot_start(cursor), seconds, imp_w, exp_w, pv_w, house_w, buy, sell)
             cursor = end

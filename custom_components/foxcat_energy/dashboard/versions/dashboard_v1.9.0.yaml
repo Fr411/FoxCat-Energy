@@ -10111,6 +10111,8 @@ views:
               runs = mergeRuns(runs);
               lanes.push({ id, rank: m.priority_rank || 9, name: m.name || id, dec: m.decision, reason: m.reason, windows: m.windows, runs, m, color: COL[id] || EXTRA[extraIdx++ % EXTRA.length] });
             });
+            const al = P.antilegionella;
+            if (al && al.armed) lanes.push({ id: 'antilegionella', rank: 2, name: 'Anti-légionelle', decText: al.status === 'PROGRAMME' && al.start_ts ? 'Démarre à ' + fmtT(al.start_ts) : (al.label || al.status), decColor: al.status === 'IMPOSSIBLE' ? '#f87171' : '#f43f5e', dec: al.status, reason: al.reason || ('Cycle ' + (al.target_c || 65) + ' °C pendant ' + (al.hold_min || 60) + ' min minimum, en heures creuses.'), windows: al.windows, runs: mergeRuns(al.start_ts && al.end_ts ? [[al.start_ts, al.end_ts]] : []), color: '#f43f5e' });
             lanes.sort((p, q) => p.rank - q.rank);
             lanes.forEach(l => { l.color = l.color || COL[l.id] || '#fb923c'; l.first = l.runs[0] || null; l.until = l.first ? l.first[0] - nowT : null; });
             const decOf = (l) => { const d = DEC[l.dec] || [l.dec || '—', '#8fa6bf']; return [l.decText || d[0], l.decColor || d[1]]; };
