@@ -4,6 +4,7 @@ Une ligne par version : version, date, résumé en une phrase, lien vers la pull
 
 | Version | Date | Résumé | Pull request |
 |---|---|---|---|
+| 1.7.707 | 2026-11-29 | Conseil météo consultatif (boiler, machines, chauffage) avec carte « Prévision météo » dans le Planificateur tablette et mobile, report optionnel et désactivé par défaut du démarrage réseau du boiler, journal de fiabilité. | [#93](https://github.com/Fr411/FoxCat-Energy/pull/93) |
 | 1.7.706 | 2026-11-28 | Dashboard tablette 1.9.0 : bandeau des alertes de santé (titre et cause) sur l'Accueil. | [#91](https://github.com/Fr411/FoxCat-Energy/pull/91) |
 | 1.7.705 | 2026-11-28 | Dashboard mobile 1.9.0 : la santé FoxCat affiche la cause de chaque alerte (titre et détail). | [#90](https://github.com/Fr411/FoxCat-Energy/pull/90) |
 | 1.7.704 | 2026-11-28 | Mode par machine (Automatique, Manuel avec retour auto après 24 h, Arrêt) et outil de mise à jour dans Home Assistant (`/maj-ha`). | [#89](https://github.com/Fr411/FoxCat-Energy/pull/89) |

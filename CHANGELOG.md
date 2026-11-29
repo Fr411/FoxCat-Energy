@@ -1,6 +1,6 @@
-# Changelog — FoxCat Energy V1.7.706
+# Changelog — FoxCat Energy V1.7.707
 
-## Non publié
+## V1.7.707
 
 - **Conseil météo (consultatif).** Nouvelle entité météo facultative (Configurer → IA → « Entité météo (conseil) »). FoxCat lit sa prévision horaire (sinon quotidienne) toutes les 15 min (relecture au plus toutes les 30 min) et publie, dans l'appareil « Prévisions et IA », cinq capteurs : **Conseil du jour** (soleil prévu / ciel variable / ciel couvert, avec la courbe horaire sur 36 h en attributs), **Conseil boiler** (`ATTENDRE_LE_SOLEIL`, `CHAUFFER_EN_HC`, `PAS_DE_CONSEIL`), **Conseil machines** (meilleur créneau solaire de 3 h sur 48 h), **Conseil chauffage** (froid annoncé, doux et ensoleillé) et **Fiabilité du conseil**. Le jour visé est aujourd'hui s'il reste au moins 3 h de jour, sinon demain. Le conseil boiler n'annonce « attendre le soleil » que si le ciel est dégagé, **que la production solaire estimée (Forecast.Solar) vaut au moins 2 fois l'énergie manquante du boiler** et que la confiance atteint le minimum (60 % par défaut) ; en novembre, avec 3 kWh estimés pour 11 kWh à chauffer, il conseille donc de chauffer en HC. Sans prévision, prévision de plus de 3 h ou donnée manquante : « pas de conseil », jamais de devinette. La confiance baisse avec l'horizon (85 % dans l'heure, environ 45 % à 48 h) et ne dépasse pas 55 % avec une prévision quotidienne seule. Aucun module de décision n'importe le module météo (un test le vérifie). Module pur : `domain/weather_advice.py`.
 

@@ -171,7 +171,7 @@ Sections : **statistiques journalières** (minimum, maximum, moyenne d'aujourd'h
 
 ### IA
 
-Facultatif : un **agent IA** (AI Task) de Home Assistant et vos capteurs de **prévision solaire** (Forecast.Solar). Sans IA, FoxCat garde un fonctionnement déterministe.
+Facultatif : un **agent IA** (AI Task) de Home Assistant, vos capteurs de **prévision solaire** (Forecast.Solar) et, depuis la 1.7.707, une **entité météo** (champ « Entité météo (conseil) », par exemple celle de votre maison). Sans IA, FoxCat garde un fonctionnement déterministe ; sans entité météo, il n'y a simplement pas de conseil météo.
 
 À la fin, l'intégration est créée. **La régulation n'est pas encore active.**
 
@@ -444,9 +444,20 @@ Les tensions n'indiquent pas quelle phase est la plus chargée : elles rendent l
 
 - Capteurs de **prévision solaire** (Forecast.Solar).
 - **Agent IA** (AI Task) : facultatif.
-- Interrupteurs : **Analyse prédictive IA**, **Optimisation économique des charges flexibles**, **Prédictif prix dynamique**, **Arbitrage prévision solaire**.
+- **Entité météo (conseil)** : facultative, voir « Conseil météo » ci-dessous.
+- Interrupteurs : **Analyse prédictive IA**, **Optimisation économique des charges flexibles**, **Prédictif prix dynamique**, **Arbitrage prévision solaire**, **Conseil météo (consultatif)**.
 
 Ces modules sont **consultatifs** : ils conseillent mais ne commandent jamais directement un équipement.
+
+### Conseil météo (1.7.707)
+
+1. Dans **Configurer → Prévisions et IA**, choisissez l'**Entité météo (conseil)**, puis **« Enregistrer et quitter »**. Les capteurs apparaissent dans l'appareil **Prévisions et IA** : *Météo • Conseil du jour*, *Conseil boiler*, *Conseil machines*, *Conseil chauffage* et *Fiabilité du conseil (30 jours)*. FoxCat relit la prévision toutes les 15 minutes.
+2. **Lisez les conseils sans rien activer** pendant quelques jours. Ils n'agissent sur aucun équipement. Le conseil boiler dit « attendre le soleil » seulement si le ciel est dégagé, si la production solaire estimée (Forecast.Solar) vaut au moins 2 fois l'énergie manquante du boiler et si la confiance atteint 60 % ; en hiver, il dira surtout « chauffer en HC ».
+3. Le capteur **Fiabilité du conseil** reste « En apprentissage » pendant 7 jours de production mesurée, puis affiche le pourcentage de jours où la prévision du matin correspondait à la production réelle du soir.
+4. **Report du boiler (facultatif, expérimental).** L'interrupteur « Météo : reporter la chauffe réseau du boiler si soleil prévu » est **désactivé par défaut**. Activé, il retarde seulement le *démarrage* de la chauffe réseau en heures creuses quand le conseil est « attendre le soleil » et que l'eau est au-dessus du **plancher** (réglage « Météo : plancher de température du boiler », 38 °C par défaut) ; la **confiance minimale** se règle aussi (60 %). Il ne touche ni aux sécurités, ni à une chauffe en cours, ni au solaire, et il est ignoré en tarif dynamique. Le capteur « Conseil boiler » indique `report_actif` et la raison.
+5. Rien ne change dans la frise du planificateur : la carte « Prévision météo · conseil » est affichée **en dessous** (voir section 11).
+
+> Cette fonction n'a pas été essayée dans un Home Assistant en fonctionnement. Si les conseils restent à « Pas de conseil », voir le dépannage.
 
 N'oubliez pas **« Enregistrer et quitter »**.
 
@@ -504,6 +515,10 @@ Installez (via HACS, catégorie Interface) : **`button-card`**, **`apexcharts-ca
 
 Choisissez la version **1.9.0 • Tablette** (ou **1.9.0 • Mobile** : tuile « Planificateur » de l'Accueil) dans la liste « Version du dashboard » (une version personnalisée n'est jamais écrasée). L'onglet **Planificateur** de la barre montre : en haut le prix actuel, les prochaines heures creuses (ou la prochaine vallée) et l'économie attendue ; au centre la frise 36 h avec le tarif, puis un couloir par appareil dans l'ordre de priorité (1 Boiler, 2 Lave-vaisselle, 3 Lave-linge, 4 Sèche-linge) ; en bas une carte par appareil avec la décision, le départ prévu et la raison. Zones pointillées = fenêtres autorisées de la machine ; barres pleines = cycle planifié. Le capteur affiche « OBSERVATION » tant que l'interrupteur « … pilote les machines » est coupé. La vue est vide (« Planificateur inactif ») avec un contrat à prix fixe. Pour changer l'ordre de priorité, réglez la priorité de chaque machine dans Équipements → Machines (plus la valeur est haute, plus la machine passe tôt).
 
+### Carte « Prévision météo · conseil » (1.9.0)
+
+Sous la frise de l'onglet Planificateur (tablette et mobile), une carte montre la courbe d'ensoleillement sur 36 h, le jour visé, la confiance, un conseil pour le boiler, les machines et le chauffage, et la fiabilité. Son bandeau dit « CONSEIL · NON APPLIQUÉ », ou « REPORT DU BOILER ACTIF » si le report optionnel s'applique. Sans entité météo, elle l'indique et explique où la choisir. Après la mise à jour, **régénérez le dashboard** pour la voir. Aperçus avec données de démonstration : `docs/PREVIEW_CONSEIL_METEO_*.png`.
+
 ### Dashboards 1.8.0
 
 La vue **Onduleur** de la tablette affiche la scène animée de l'onduleur, l'oscilloscope triphasé, les relais RRCR et la table des niveaux. Elle lit des capteurs **SolarEdge** propres à l'installation (courants, tensions, puissances) : s'ils n'existent pas chez vous, les valeurs affichent « — ». Le nombre de panneaux du champ PV (22 dans l'installation de développement) est écrit dans le dashboard (`PANELS`).
@@ -549,6 +564,8 @@ Sauvegardez vos réglages avant d'expérimenter. Dans **Outils de développement
 | Prélèvement et réinjection inversés | Convention de signe | **Mesures et sources**, inversez la convention |
 | Alerte « Sonde de température du boiler indisponible », le boiler ne chauffe plus | La sonde du boiler ne répond plus : FoxCat interdit toute chauffe (même « Forcer la marche ») | Rétablissez la sonde ; la chauffe reprend 60 secondes après son retour. Pour un boiler sans sonde, retirez la sonde de la configuration ou coupez la gestion du boiler |
 | Machines allumées alors que le prix est haut, boiler coupé | Mode Backup actif (Internet coupé) | Vérifiez le capteur « Internet en ligne » ; rétablissez la connexion ou coupez l'interrupteur « Mode Backup si Internet coupé » |
+| « Météo • Conseil du jour » reste à « Pas de conseil » | Aucune entité météo choisie, entité sans prévision horaire ni quotidienne, prévision de plus de 3 h, ou interrupteur « Conseil météo (consultatif) » coupé | Choisissez l'entité dans **Configurer → Prévisions et IA** ; vérifiez dans Outils de développement que `weather.get_forecasts` répond ; l'attribut `raison` du capteur donne la cause |
+| Le boiler ne démarre pas en heures creuses alors que l'eau est tiède | Le report météo est activé et le soleil est prévu | Regardez l'attribut `report_detail` de « Conseil boiler » ; coupez l'interrupteur de report, ou montez le plancher de température |
 | Flux de prix en `DEGRADE` | Plus de prix reçus et tampon épuisé | Rétablissez Internet ou l'intégration de prix ; le boiler reste en repli confort 45 °C |
 | Prix actif à 0 ou « — » | Prix non saisis, capteur indisponible | Vérifiez l'écran **Contrat et réseau** et vos capteurs de prix |
 | Coûts trop élevés ou trop faibles | Case « tout compris » mal réglée | Cochez-la si votre prix inclut réseau, taxes et marge ; décochez sinon |
@@ -578,7 +595,7 @@ Sauvegardez vos réglages avant d'expérimenter. Dans **Outils de développement
 
 **En cas de doute, dans cet ordre :**
 
-1. Mettez **Régulation FoxCat active = OFF**. Pour les machines seulement : coupez l'interrupteur « … pilote les machines » du planificateur dynamique ou bi-horaire, l'ancien planificateur reprend la décision.
+1. Mettez **Régulation FoxCat active = OFF**. Si le boiler ne chauffe plus comme avant, coupez aussi **« Météo : reporter la chauffe réseau du boiler si soleil prévu »**. Pour les machines seulement : coupez l'interrupteur « … pilote les machines » du planificateur dynamique ou bi-horaire, l'ancien planificateur reprend la décision.
 2. Appuyez sur **« Libérer l'onduleur à 100 % »**.
 3. Passez le **Mode EMS** sur **Manuel**.
 4. Si nécessaire, restaurez la version précédente de l'intégration (HACS) et rechargez un profil sauvegardé.
