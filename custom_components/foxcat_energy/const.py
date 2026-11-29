@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 DOMAIN = "foxcat_energy"
-VERSION = "1.7.707"
+VERSION = "1.7.708"
 PLATFORMS = ["sensor", "binary_sensor", "switch", "select", "number", "time", "button"]
 DEFAULT_DYNAMIC_HIGH_POSITION_PCT = 70.0
 
@@ -308,6 +308,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "boiler_enabled": True,
     "boiler_allow_hc": True,
     "boiler_hc_wait_failback": True,
+    "boiler_hc_parallel_machines": True,
     "pri_enabled": True,
     "agressivite_ecs": False,
     "washer_enabled": True,
@@ -511,6 +512,7 @@ SWITCH_DEFINITIONS = {
     "boiler_enabled": ("Boiler géré par FoxCat", "mdi:water-boiler"),
     "boiler_allow_hc": ("Boiler autorisé en heures creuses", "mdi:clock-check-outline"),
     "boiler_hc_wait_failback": ("Boiler : attendre le dernier failback en HC", "mdi:timer-sand"),
+    "boiler_hc_parallel_machines": ("Boiler : chauffer en parallèle des machines (HC ou sous le minimum de confort)", "mdi:water-boiler-auto"),
     "heating_boost_enabled": ("Décalage de consigne solaire", "mdi:radiator"),
     "heating_only_when_empty": ("Uniquement maison vide", "mdi:home-account"),
     "pri_enabled": ("Réduction de puissance onduleur", "mdi:solar-power-variant"),
