@@ -4,6 +4,7 @@ Une ligne par version : version, date, résumé en une phrase, lien vers la pull
 
 | Version | Date | Résumé | Pull request |
 |---|---|---|---|
+| 1.7.710 | 2026-11-29 | Planificateur : tuile « Anti-légionelle · prochain cycle » (tablette et mobile 1.9.0) ; dix fonds d'écran SVG par domaine pour un dashboard « FoxCat Energy ». | [#96](https://github.com/Fr411/FoxCat-Energy/pull/96) |
 | 1.7.709 | 2026-11-29 | Audit croisé : réserve de la batterie virtuelle bornée, températures du boiler plafonnées sous la sécurité, prix convertis en €/kWh, durées en temps réel au changement d'heure ; nouveau cycle anti-légionelle en heures creuses affiché dans le planificateur. | [#95](https://github.com/Fr411/FoxCat-Energy/pull/95) |
 | 1.7.708 | 2026-11-29 | Boiler : un cycle machine ne coupe plus la chauffe en heures creuses ni sous le minimum de confort, dans les limites de puissance (interrupteur dédié). | [#94](https://github.com/Fr411/FoxCat-Energy/pull/94) |
 | 1.7.707 | 2026-11-29 | Conseil météo consultatif (boiler, machines, chauffage) avec carte « Prévision météo » dans le Planificateur tablette et mobile, report optionnel et désactivé par défaut du démarrage réseau du boiler, journal de fiabilité. | [#93](https://github.com/Fr411/FoxCat-Energy/pull/93) |

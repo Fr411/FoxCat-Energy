@@ -10136,6 +10136,18 @@ views:
               if (bo.start_ts) return { v: fmtDT(bo.start_ts), sub: 'créneau le moins cher', note: '' };
               return { v: (BSTAT[st] || [st])[0], sub: '', note: '' };
             })();
+            const alKpi = (() => {
+              if (!al) return null;
+              const lastD = al.last_done_at ? new Date(al.last_done_at) : null;
+              const lastTxt = lastD && !isNaN(lastD) ? 'dernier cycle : ' + lastD.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+              const cfg = `${al.target_c || 65} °C · maintien ${al.hold_min || 60} min`;
+              if (!al.armed) return { v: 'Aucun cycle', sub: 'Activez « Anti-légionelle » pour en programmer un', note: lastTxt };
+              if (al.status === 'IMPOSSIBLE') return { v: 'Impossible', sub: al.reason || '', note: lastTxt };
+              if (al.status === 'PROGRAMME' && al.start_ts) return { v: fmtDT(al.start_ts), sub: `dans ${fmtDur(al.start_ts - nowT)} · ${cfg}`, note: lastTxt };
+              if (al.status === 'MAINTENANT' || al.status === 'MAINTIEN') return { v: al.status === 'MAINTIEN' ? 'En maintien' : 'En chauffe', sub: `${cfg} · ${al.held_min || 0} / ${al.hold_min || 60} min tenues`, note: lastTxt };
+              if (al.status === 'AUCUNE_HC') return { v: 'Aucune heure creuse', sub: 'prévue dans l’horizon du plan', note: lastTxt };
+              return { v: al.label || al.status || '—', sub: '', note: lastTxt };
+            })();
             const W = 1060, X0 = 176, X1 = W - 8, PW = X1 - X0;
             const x = (t) => X0 + Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) * PW;
             const SP_TOP = 22, SP_H = 46, HEAT_Y = SP_TOP + SP_H + 10, HEAT_H = 11;
@@ -10193,6 +10205,7 @@ views:
               kpi('Économie attendue', saving != null ? fmtE(saving) : '—', 'cycles décalés', '#fbbf24'),
             ];
             if (boilerKpi) kpis.push(kpi('⏻ Boiler · démarrage', boilerKpi.v, `${boilerKpi.sub}${boilerKpi.note ? '<br><span style="color:#6b7a90">' + boilerKpi.note + '</span>' : ''}`, '#fb923c'));
+            if (alKpi) kpis.push(kpi('🦠 Anti-légionelle · prochain cycle', alKpi.v, `${alKpi.sub}${alKpi.note ? '<br><span style="color:#6b7a90">' + alKpi.note + '</span>' : ''}`, '#f43f5e'));
             const legendKeys = isBi ? ['HC', 'HP'] : ['NEGATIF', 'TRES_BAS', 'BAS', 'NORMAL', 'ELEVE', 'PIC'];
             const legend = `<div style="display:flex;flex-wrap:wrap;gap:16px;margin:10px 0 0;font-size:11px;color:#6b7a90">${legendKeys.map(k => `<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:2px;background:${BAND[k][0]};opacity:.85"></i>${BAND[k][1]}</span>`).join('')}<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:10px;border-radius:2px;border:1px solid #8fa6bf;background:repeating-linear-gradient(45deg,#8fa6bf44 0 2px,transparent 2px 5px)"></i>Fenêtre autorisée</span><span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:10px;border-radius:2px;background:#cbd5e1"></i>Cycle planifié</span></div>`;
             const rows = lanes.map(l => {

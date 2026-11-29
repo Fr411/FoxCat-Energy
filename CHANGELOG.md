@@ -1,4 +1,10 @@
-# Changelog — FoxCat Energy V1.7.709
+# Changelog — FoxCat Energy V1.7.710
+
+## V1.7.710
+
+- **Planificateur (dashboards tablette et mobile 1.9.0) : « prochain cycle anti-légionelle ».** Une tuile **« Anti-légionelle · prochain cycle »** s'ajoute aux indicateurs du Planificateur (tablette : sous les indicateurs ; mobile : tuile pleine largeur sous « Démarrage du boiler »). Elle affiche la date et l'heure du prochain cycle avec le délai restant, la température et le maintien demandés ; pendant le cycle, le temps de maintien déjà tenu (par exemple 12 / 60 min) ; « Aucun cycle » quand rien n'est armé ; la raison quand le cycle est « Impossible » ; et, dans tous les cas, la date du **dernier cycle terminé**. Elle lit le plan bi-horaire : sans contrat bi-horaire, elle n'apparaît pas. Le code ajouté a été exécuté avec des données de test (cinq cas) ; **non vérifié dans Home Assistant** (rendu `button-card`). Régénérez le dashboard pour la voir.
+
+- **Fonds d'écran par domaine (10 SVG).** `custom_components/foxcat_energy/dashboard/assets/wallpapers/` contient un fond d'écran léger (1 à 2,5 Ko) pour l'accueil, la boucle EMS, le boiler, l'onduleur, la tarification, la comptabilité, les machines, la batterie/V2H/VE, les prévisions/IA et la santé ; aperçu : `docs/PREVIEW_FONDS_ECRAN_FOXCAT.png`. Ils ne sont pas encore utilisés par les dashboards générés par FoxCat : ils servent au dashboard « FoxCat Energy » (10 vues de configuration et de diagnostic, une par domaine) créé directement dans Home Assistant avec les entités réelles, où chaque fond est intégré à la vue sous forme d'image `data:`. **Non vérifié** : affichage des fonds dans le navigateur.
 
 ## V1.7.709
 
