@@ -1,6 +1,6 @@
-# Changelog — FoxCat Energy V1.7.707
+# Changelog — FoxCat Energy V1.7.708
 
-## Non publié
+## V1.7.708
 
 - **Boiler : un cycle machine ne coupe plus la chauffe en heures creuses.** Cause trouvée sur l'installation : le planificateur bi-horaire annonçait « Boiler · maintenant » (eau à 26 °C, heures creuses ouvertes) alors que le lave-vaisselle venait de démarrer ; la règle « cycle machine protégé » ne laissait le boiler chauffer qu'avec un surplus solaire au moins égal à sa puissance, et a envoyé `BOILER_OFF_STRATEGY` (origine `MACHINE`, échec de vérification : 1681 W encore mesurés). Désormais, en bi-horaire pendant les heures creuses, avec « Boiler autorisé en heures creuses » actif et le nouvel interrupteur **« Boiler : chauffer en parallèle des machines (HC ou sous le minimum de confort) »** (activé par défaut), le boiler démarre et continue en parallèle de la machine tant que la consommation totale reste sous « puissance parallèle maximale » du planificateur (5000 W par défaut) et l'import réseau sous sa limite d'import (5000 W). **Sous le minimum de confort** (« Température reprise boiler », 40 °C chez l'utilisateur ; 43 °C par défaut), le boiler est aussi gardé en parallèle des machines à tout moment, avec les mêmes limites de puissance (la machine démarre donc en parallèle, sous réserve de la charge du disjoncteur). Hors de ces deux cas (hors heures creuses et eau au-dessus du minimum, tarif dynamique, ou interrupteur coupé) : règle inchangée (surplus solaire requis). Le capteur de garde machine expose `hc_parallel`. Tests : `tests/test_boiler_hc_parallel.py` (règle pure). **Non vérifié dans Home Assistant** : la coupure de 14 h 58 est reconstituée à partir de l'état des capteurs, pas des journaux.
 
