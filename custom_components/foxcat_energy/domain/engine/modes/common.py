@@ -66,6 +66,10 @@ def hc_grid_start_allowed(snapshot: EnergySnapshot, settings: dict[str, Any], no
     n'est autorisé qu'au failback. Option désactivée : ancien comportement
     (démarrage immédiat dès que la HC est ouverte).
     """
+    if bool(settings.get("weather_hold_active")):
+        # Report météo optionnel (désactivé par défaut) : le coordinateur ne le pose que si le
+        # soleil est prévu avec assez de confiance et si l'eau reste au-dessus du plancher.
+        return False
     if not bool(settings.get("boiler_hc_wait_failback", True)):
         return True
     return ecs_last_departure(snapshot, settings, now)

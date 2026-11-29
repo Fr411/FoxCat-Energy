@@ -37,6 +37,91 @@ from .trading.virtual_assets.config import (
 )
 
 
+# --- Conseil météo (consultatif) : valeurs publiées en attributs, jamais lues par le moteur ------
+_WEATHER_NOTICE = "Conseil, non appliqué"
+
+
+def _weather_iso(value: Any) -> str | None:
+    return value.isoformat() if hasattr(value, "isoformat") else None
+
+
+def _weather_day_attributes(d: dict[str, Any]) -> dict[str, Any]:
+    advice = d["weather"]["advice"]
+    return {
+        "statut": _WEATHER_NOTICE,
+        "disponible": advice.available,
+        "raison": advice.reason,
+        "resolution": advice.source_resolution,
+        "entite_meteo": d["weather"].get("entity"),
+        "jour_vise": advice.target_day.isoformat() if advice.target_day else None,
+        "ensoleillement": advice.target_label,
+        "indice_soleil_pct": round(advice.target_sun_index * 100) if advice.target_sun_index is not None else None,
+        "confiance_pct": advice.confidence,
+        "temperature_min_c": advice.temp_min_c,
+        "temperature_max_c": advice.temp_max_c,
+        "mis_a_jour": _weather_iso(advice.updated_at),
+        "jours": [
+            {"jour": day.day.isoformat(), "ensoleillement": day.label,
+             "indice_soleil_pct": round(day.sun_index * 100) if day.sun_index is not None else None}
+            for day in advice.days[:4]
+        ],
+        # Courbe pour le dashboard : t = début de l'heure, s = soleil 0-100, j = 1 si jour, c = condition, T = °C.
+        "heures": [
+            {"t": _weather_iso(point.at), "s": round(point.sun_index * 100), "j": 1 if point.daylight else 0,
+             "c": point.condition, "T": point.temperature_c}
+            for point in advice.hours
+        ],
+    }
+
+
+def _weather_boiler_attributes(d: dict[str, Any]) -> dict[str, Any]:
+    advice = d["weather"]["advice"]
+    hold = d["weather"]["hold"]
+    return {
+        "statut": "Conseil appliqué : report du démarrage réseau du boiler" if hold.get("active") else _WEATHER_NOTICE,
+        "conseil": advice.boiler_text,
+        "report_actif": bool(hold.get("active")),
+        "report_detail": hold.get("reason"),
+        "confiance_pct": advice.confidence,
+    }
+
+
+def _weather_machines_attributes(d: dict[str, Any]) -> dict[str, Any]:
+    advice = d["weather"]["advice"]
+    return {
+        "statut": _WEATHER_NOTICE,
+        "conseil": advice.machines_text,
+        "debut": _weather_iso(advice.machines_start),
+        "fin": _weather_iso(advice.machines_end),
+    }
+
+
+def _weather_heating_attributes(d: dict[str, Any]) -> dict[str, Any]:
+    advice = d["weather"]["advice"]
+    return {"statut": _WEATHER_NOTICE, "conseil": advice.heating_text}
+
+
+def _weather_reliability_state(d: dict[str, Any]) -> Any:
+    pct = d["weather"]["reliability"].get("hit_pct")
+    return pct if pct is not None else "En apprentissage"
+
+
+def _weather_reliability_attributes(d: dict[str, Any]) -> dict[str, Any]:
+    rel = d["weather"]["reliability"]
+    return {
+        "jours_evalues": rel.get("days_scored"),
+        "reussites": rel.get("hits"),
+        "a_une_classe_pres": rel.get("within_one"),
+        "reussite_a_une_classe_pres_pct": rel.get("within_one_pct"),
+        "production_reference_kwh": rel.get("reference_kwh"),
+        "explication": (
+            "Chaque matin, la prévision du jour est mémorisée ; chaque soir, elle est comparée à la production "
+            "réelle (ensoleillé, variable ou couvert, par rapport aux meilleurs jours des 90 derniers jours). "
+            "Le calcul démarre après 7 jours de production mesurée."
+        ),
+    }
+
+
 # FONCTION ASYNCHRONE : async_setup_entry — traitement asynchrone : setup entry
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     c: FoxCatEnergyCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -142,6 +227,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         FoxCatValueSensor(c, "prevision_solaire_fin", "Fin fenêtre solaire", "mdi:clock-end", "ai", lambda d: d["solar"].end),
         FoxCatValueSensor(c, "prevision_solaire_raison", "Raison prévision solaire", "mdi:text-box-outline", "ai", lambda d: d["solar"].reason),
         FoxCatValueSensor(c, "prevision_solaire_brute", "Prévision solaire brute", "mdi:code-json", "ai", lambda d: json.dumps(d["solar"].raw, ensure_ascii=False, default=str), enabled_default=bool(c.settings.get("developer_mode", False))),
+        FoxCatValueSensor(c, "meteo_conseil_jour", "Météo • Conseil du jour (non appliqué)", "mdi:weather-partly-cloudy", "ai", lambda d: d["weather"]["advice"].summary(), attributes=_weather_day_attributes),
+        FoxCatValueSensor(c, "meteo_conseil_boiler", "Météo • Conseil boiler", "mdi:water-boiler", "ai", lambda d: d["weather"]["advice"].boiler_code, attributes=_weather_boiler_attributes),
+        FoxCatValueSensor(c, "meteo_conseil_machines", "Météo • Conseil machines", "mdi:washing-machine", "ai", lambda d: d["weather"]["advice"].machines_code, attributes=_weather_machines_attributes),
+        FoxCatValueSensor(c, "meteo_conseil_chauffage", "Météo • Conseil chauffage", "mdi:radiator", "ai", lambda d: d["weather"]["advice"].heating_code, attributes=_weather_heating_attributes),
+        FoxCatValueSensor(c, "meteo_fiabilite", "Météo • Fiabilité du conseil (30 jours)", "mdi:target", "ai", lambda d: _weather_reliability_state(d), attributes=_weather_reliability_attributes),
         FoxCatNumericSensor(c, "prix_actuel", "Prix dynamique actuel", "mdi:cash", "pricing", lambda d: d["prices"].get("current"), "€/kWh"),
         FoxCatNumericSensor(c, "prix_suivant", "Prix dynamique heure suivante", "mdi:cash-clock", "pricing", lambda d: d["prices"].get("next"), "€/kWh"),
         FoxCatNumericSensor(c, "prix_injection", "Prix dynamique de réinjection brut", "mdi:cash-plus", "pricing", lambda d: d["prices"].get("injection"), "€/kWh"),

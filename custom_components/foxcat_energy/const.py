@@ -167,6 +167,7 @@ TIME_SETTING_KEYS = (
 )
 
 CONF_AI_TASK = "ai_task"
+CONF_WEATHER_ENTITY = "weather_entity"
 CONF_FORECAST_NOW = "forecast_now"
 CONF_FORECAST_THIS_HOUR = "forecast_this_hour"
 CONF_FORECAST_NEXT_HOUR = "forecast_next_hour"
@@ -324,6 +325,11 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "dynamic_favorable_position_pct": 30.0,
     "dynamic_high_position_pct": DEFAULT_DYNAMIC_HIGH_POSITION_PCT,
     "solar_forecast_arbitrage": True,
+    # Conseil météo : consultatif. Le report du boiler est désactivé par défaut.
+    "weather_advice_enabled": True,
+    "weather_boiler_hold_enabled": False,
+    "weather_hold_floor_c": 38.0,
+    "weather_min_confidence_pct": 60.0,
     "persistent_status_notification_enabled": True,
     "high_load_shed_enabled": False,
     "tariff_regime": TARIFF_MONO,
@@ -425,6 +431,8 @@ NUMBER_DEFINITIONS = {
     "boiler_failback_margin_min": ("Marge de sécurité failback boiler", 0, 180, 5, "min", "mdi:timer-sand"),
     "boiler_heat_rate_c_per_h": ("Vitesse de chauffe du boiler", 1, 30, 0.5, "°C/h", "mdi:thermometer-chevron-up"),
     "boiler_cool_rate_c_per_h": ("Vitesse de refroidissement du boiler", 0, 5, 0.1, "°C/h", "mdi:thermometer-chevron-down"),
+    "weather_hold_floor_c": ("Météo : plancher de température du boiler pour reporter la chauffe", 30, 60, 0.5, "°C", "mdi:thermometer-low"),
+    "weather_min_confidence_pct": ("Météo : confiance minimale du conseil", 30, 95, 5, "%", "mdi:percent-outline"),
     "boiler_override_max_h": ("Durée maximale d'une commande forcée du boiler (0 = illimitée)", 0, 48, 1, "h", "mdi:timer-sand-complete"),
     "heating_boost_max_c": ("Décalage maximal", 0, 5, 0.1, "°C", "mdi:thermometer-plus"),
     "heating_boost_step_c": ("Pas de décalage", 0.1, 2, 0.1, "°C", "mdi:stairs-up"),
@@ -519,6 +527,8 @@ SWITCH_DEFINITIONS = {
     "backup_on_offline_enabled": ("Mode Backup si Internet coupé", "mdi:cloud-off-outline"),
     "health_alerts_enabled": ("Alertes de panne FoxCat (notifications)", "mdi:bell-alert-outline"),
     "solar_forecast_arbitrage": ("Arbitrage prévision solaire", "mdi:weather-sunny-clock"),
+    "weather_advice_enabled": ("Conseil météo (consultatif)", "mdi:weather-partly-cloudy"),
+    "weather_boiler_hold_enabled": ("Météo : reporter la chauffe réseau du boiler si soleil prévu (expérimental)", "mdi:weather-sunny-alert"),
     "persistent_status_notification_enabled": ("Résumé EMS persistant", "mdi:bell-badge-outline"),
     "high_load_shed_enabled": ("Délestage haute consommation", "mdi:home-lightning-bolt-outline"),
 }

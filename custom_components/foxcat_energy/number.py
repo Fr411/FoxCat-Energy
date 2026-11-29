@@ -20,7 +20,7 @@ def _device_for(key: str) -> str:
         return "boiler"
     if key.startswith("pri") or key == "inverter_power_w":
         return "pri"
-    if key.startswith("solar_"):
+    if key.startswith(("solar_", "weather_")):
         return "ai"
     if key.startswith("dynamic_") or key.startswith("tariff_") or key.startswith("economic_"):
         return "pricing"
