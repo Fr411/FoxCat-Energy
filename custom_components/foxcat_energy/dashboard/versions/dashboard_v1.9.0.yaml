@@ -10210,6 +10210,79 @@ views:
               ${svg}${legend}
               <div style="margin-top:18px;border-top:1px solid #1b2230">${rows}</div></div>`;
           ]]]
+    - type: custom:button-card
+      template: fc_panel
+      triggers_update: all
+      custom_fields:
+        c: |
+          [[[
+            const esc = (t) => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            const ok = (s) => s && !['unknown', 'unavailable', 'none', ''].includes(s.state);
+            const day = states['[[foxcat:weather.day]]'];
+            const boiler = states['[[foxcat:weather.boiler]]'];
+            const machines = states['[[foxcat:weather.machines]]'];
+            const heating = states['[[foxcat:weather.heating]]'];
+            const rel = states['[[foxcat:weather.reliability]]'];
+            const holdOn = states['[[foxcat:settings.weather_boiler_hold_enabled]]']?.state === 'on';
+            const a = (ok(day) && day.attributes) || {};
+            const pill = (txt, col) => `<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:${col};border:1px solid ${col}66;background:${col}1a;white-space:nowrap">${txt}</span>`;
+            const holdActive = ok(boiler) && boiler.attributes?.report_actif === true;
+            const title = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div style="font-size:17px;font-weight:700">Prévision météo</div>${holdActive ? pill('CONSEIL · REPORT DU BOILER ACTIF', '#34d399') : pill('CONSEIL · NON APPLIQUÉ', '#fbbf24')}</div>`;
+            const box = (inner) => `<div class="p" style="padding:18px 20px">${title}${inner}</div>`;
+            if (!ok(day)) {
+              return box(`<div style="color:#8fa6bf;font-size:13px">Conseil météo indisponible : l'entité n'existe pas encore. Mettez FoxCat Energy à jour puis redémarrez Home Assistant.</div>`);
+            }
+            if (!a.disponible) {
+              return box(`<div style="color:#8fa6bf;font-size:13px;line-height:1.5">${esc(a.raison || 'Aucune prévision.')}<br><span style="color:#6b7a90">Choisissez l'entité météo dans Paramètres → FoxCat Energy → Configurer → IA.</span></div>`);
+            }
+            const hours = Array.isArray(a.heures) ? a.heures : [];
+            const COND = {sunny:'Ensoleillé', 'clear-night':'Nuit claire', partlycloudy:'Éclaircies', cloudy:'Nuageux', rainy:'Pluie', pouring:'Averses', fog:'Brouillard', snowy:'Neige', 'snowy-rainy':'Neige fondue', windy:'Venteux', 'windy-variant':'Venteux nuageux', lightning:'Orage', 'lightning-rainy':'Orage et pluie', hail:'Grêle', exceptional:'Exceptionnel'};
+            const colorFor = (h) => !h.j ? '#16202e' : (h.s >= 60 ? '#fbbf24' : (h.s >= 30 ? '#94a3b8' : '#4b5b70'));
+            const W = 720, H = 96, base = 76, top = 8;
+            let svg = '';
+            if (hours.length) {
+              const t0 = new Date(hours[0].t).getTime();
+              const bw = W / hours.length;
+              const bars = hours.map((h, i) => {
+                const hh = h.j ? Math.max(4, (h.s / 100) * (base - top)) : 3;
+                const d = new Date(h.t);
+                const tip = `${String(d.getHours()).padStart(2, '0')} h · ${COND[h.c] || h.c || '—'} · soleil ${h.s} %${h.T != null ? ' · ' + Number(h.T).toFixed(0) + ' °C' : ''}`;
+                return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(base - hh).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${hh.toFixed(1)}" rx="2" fill="${colorFor(h)}"><title>${esc(tip)}</title></rect>`;
+              }).join('');
+              const labels = hours.map((h, i) => {
+                const d = new Date(h.t);
+                if (d.getHours() % 6 !== 0) return '';
+                return `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 6}" fill="#6b7a90" font-size="11" text-anchor="middle">${String(d.getHours()).padStart(2, '0')} h</text>`;
+              }).join('');
+              const nowX = ((Date.now() - t0) / 3600000) * bw;
+              const nowLine = (nowX >= 0 && nowX <= W) ? `<line x1="${nowX.toFixed(1)}" x2="${nowX.toFixed(1)}" y1="2" y2="${base + 2}" stroke="#19d8ff" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${Math.min(Math.max(nowX, 28), W - 28).toFixed(1)}" y="${H - 6}" fill="#19d8ff" font-size="10" font-weight="700" text-anchor="middle">MAINTENANT</text>` : '';
+              svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin:2px 0 6px"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#1b2230"/>${bars}${labels}${nowLine}</svg>`;
+            }
+            const legend = `<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:#6b7a90;margin-bottom:12px">${[['#fbbf24','Soleil'],['#94a3b8','Variable'],['#4b5b70','Couvert'],['#16202e','Nuit']].map(k => `<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:${k[0]};border:1px solid #2a3547"></span>${k[1]}</span>`).join('')}</div>`;
+            const LABEL = {ENSOLEILLE:['Soleil prévu','#fbbf24'], VARIABLE:['Ciel variable','#94a3b8'], COUVERT:['Ciel couvert','#64748b']};
+            const lab = LABEL[a.ensoleillement] || ['—','#64748b'];
+            const when = a.jour_vise ? new Date(a.jour_vise + 'T12:00:00').toLocaleDateString('fr-BE', {weekday:'long', day:'numeric', month:'short'}) : '';
+            const temp = (a.temperature_min_c != null && a.temperature_max_c != null) ? `${Number(a.temperature_min_c).toFixed(0)} à ${Number(a.temperature_max_c).toFixed(0)} °C sur 24 h` : '';
+            const kpis = `<div style="display:flex;flex-wrap:wrap;gap:22px;margin-bottom:10px"><div><div class="k" style="font-size:11px">Jour visé</div><div style="font-size:15px;font-weight:700;text-transform:capitalize">${esc(when)}</div></div><div><div class="k" style="font-size:11px">Ciel</div><div style="font-size:15px;font-weight:700;color:${lab[1]}">${lab[0]}${a.indice_soleil_pct != null ? ' · ' + a.indice_soleil_pct + ' %' : ''}</div></div><div><div class="k" style="font-size:11px">Confiance</div><div style="font-size:15px;font-weight:700">${a.confiance_pct != null ? Math.round(a.confiance_pct) + ' %' : '—'}</div></div>${temp ? `<div><div class="k" style="font-size:11px">Températures</div><div style="font-size:15px;font-weight:700">${temp}</div></div>` : ''}</div>`;
+            const CODE = {ATTENDRE_LE_SOLEIL:['Attendre le soleil','#fbbf24'], CHAUFFER_EN_HC:['Chauffer en HC','#38bdf8'], PAS_DE_CONSEIL:['Pas de conseil','#64748b'], CRENEAU_SOLAIRE:['Créneau solaire','#fbbf24'], AUCUN_CRENEAU_SOLAIRE:['Pas de créneau','#64748b'], FROID_ANNONCE:['Froid annoncé','#38bdf8'], DOUX_ET_ENSOLEILLE:['Doux et ensoleillé','#fbbf24'], NORMAL:['Rien de particulier','#64748b']};
+            const row = (icon, name, s) => {
+              if (!ok(s)) return '';
+              const c = CODE[s.state] || [s.state, '#64748b'];
+              return `<div style="display:grid;grid-template-columns:130px 1fr;gap:6px 12px;align-items:start;padding:10px 0;border-top:1px solid #131a26"><div style="font-weight:600;font-size:13px">${icon}&#160;${name}<div style="margin-top:5px">${pill(c[0], c[1])}</div></div><div style="font-size:12.5px;color:#8fa6bf;line-height:1.45">${esc(s.attributes?.conseil || '')}</div></div>`;
+            };
+            const holdNote = holdActive
+              ? `<div style="margin-top:6px;font-size:12px;color:#34d399">● Report actif : le démarrage réseau du boiler est retardé (option activée dans les réglages).</div>`
+              : (holdOn ? `<div style="margin-top:6px;font-size:11.5px;color:#6b7a90">Option de report activée, sans effet pour le moment : ${esc(boiler?.attributes?.report_detail || '')}</div>`
+                        : `<div style="margin-top:6px;font-size:11.5px;color:#6b7a90">Aucun effet sur le boiler (option de report désactivée).</div>`);
+            const relTxt = ok(rel) && rel.state !== 'En apprentissage'
+              ? `Fiabilité sur ${rel.attributes?.jours_evalues ?? 0} jours : ${Number(rel.state).toFixed(0)} % exact, ${rel.attributes?.reussite_a_une_classe_pres_pct != null ? Number(rel.attributes.reussite_a_une_classe_pres_pct).toFixed(0) : '—'} % à une classe près.`
+              : `Fiabilité : en apprentissage (il faut 7 jours de production mesurée pour comparer prévu et réel).`;
+            return `<div class="p" style="padding:20px 22px">${title}${kpis}${svg}${legend}
+              ${row('⏻', 'Boiler', boiler)}${holdNote}
+              ${row('🧺', 'Machines', machines)}
+              ${row('🌡', 'Chauffage', heating)}
+              <div style="margin-top:12px;padding-top:10px;border-top:1px solid #131a26;font-size:11.5px;color:#6b7a90;line-height:1.5">${relTxt}<br>Ces conseils n'agissent sur aucun équipement, sauf le report du boiler si vous l'avez activé. Le planificateur ci-dessus reste la seule source des départs.</div></div>`;
+          ]]]
     - type: entities
       title: Réglages des planificateurs
       show_header_toggle: false
