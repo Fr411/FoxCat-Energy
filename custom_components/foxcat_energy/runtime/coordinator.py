@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_ON
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import event as event_helper
+from homeassistant.helpers import sun as sun_helper
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -33,6 +34,7 @@ from ..const import (
     BOILER_NONE,
     BOILER_STOP,
     CONF_AI_TASK,
+    CONF_WEATHER_ENTITY,
     CONF_BOILER_BINARY,
     CONF_BOILER_CLIMATE,
     CONF_BOILER_POWER_SENSOR,
@@ -173,6 +175,7 @@ from ..domain.engine.load_guard import (
     protected_cycle_boiler_allowed_stable,
 )
 from ..domain.engine.modes.dynamic_boiler_v2 import evaluate_dynamic_boiler_v2
+from ..domain import weather_advice as weather_logic
 from ..domain.engine import backup as backup_logic
 from ..domain.engine import pri_feedback as pri_feedback_logic
 from ..domain.engine import boiler_probe as probe_logic
@@ -373,6 +376,11 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._frame_dispatch_lock = asyncio.Lock()
         self._metronome_last_seen_report: dict[str, datetime] = {}
         self.solar_forecast = SolarForecast()
+        # Conseil météo : consultatif, jamais lu par un module de décision (sauf le report optionnel du boiler).
+        self.weather_advice = weather_logic.WeatherAdvice()
+        self.weather_journal: dict[str, dict[str, Any]] = {}
+        self.weather_hold_state: dict[str, Any] = {"active": False, "reason": "Option météo désactivée."}
+        self._weather_cache: tuple[list[weather_logic.HourPoint], bool, datetime] | None = None
         self.price_backup: dict[str, dict[str, float]] = {}
         # Coupure Internet : surveillance, mode Backup et état des prises avant la coupure.
         self.connectivity = backup_logic.ConnectivityMonitor()
@@ -654,6 +662,11 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             sf = stored.get("solar_forecast")
             if isinstance(sf, dict):
                 self.solar_forecast = SolarForecast(**{k: sf.get(k, getattr(SolarForecast(), k)) for k in SolarForecast.__dataclass_fields__})
+            journal = stored.get("weather_journal")
+            if isinstance(journal, dict):
+                self.weather_journal = {
+                    str(day): dict(entry) for day, entry in journal.items() if isinstance(entry, dict)
+                }
             self._loaded_existing_state = True
         else:
             self._migrate_legacy_defaults()
@@ -703,6 +716,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._async_save()
         self._register_listeners()
         await self.async_config_entry_first_refresh()
+        self.hass.async_create_task(self.async_refresh_weather(force=True))
 
         if bool(self.settings.get("regulation_active")):
             # Power-cut/startup fail-safe: release inverter to 100% before regulation resumes.
@@ -769,6 +783,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "backup_state": self.backup_state,
                 "heating_applied_c": self.heating_applied_c,
                 "heating_setpoint_tracks": self.heating_setpoint_tracks,
+                "weather_journal": self.weather_journal,
                 "solar_forecast": {
                     "available": self.solar_forecast.available,
                     "start": self.solar_forecast.start,
@@ -952,6 +967,10 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Les doublons sont fusionnés afin de ne créer qu'un listener par heure.
         for hour, minute in sorted(self._machine_schedule_boundaries()):
             self._unsubs.append(async_track_time_change(self.hass, self._on_machine_schedule, hour=hour, minute=minute, second=0))
+
+        # Conseil météo : lecture de la prévision toutes les 15 min, règlement du journal avant minuit.
+        self._unsubs.append(async_track_time_interval(self.hass, self._on_weather_refresh, timedelta(minutes=15)))
+        self._unsubs.append(async_track_time_change(self.hass, self._on_weather_settle, hour=23, minute=57, second=0))
 
         # IA prédictive schedule.
         for hour, minute, label in (
@@ -2731,6 +2750,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if str(self.settings.get("mode")) != MODE_MANUAL:
                     await self.async_reconcile_machines()
 
+        if key in {"weather_advice_enabled", "weather_boiler_hold_enabled", "weather_hold_floor_c", "weather_min_confidence_pct"}:
+            await self.async_refresh_weather()
+
         if key == "persistent_status_notification_enabled" and not bool(value):
             persistent_notification.async_dismiss(
                 self.hass, f"foxcat_energy_status_{self.entry.entry_id}"
@@ -3246,7 +3268,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     mode,
                     snapshot,
                     t0,
-                    self.settings,
+                    {**self.settings, "weather_hold_active": self._weather_hold(snapshot)},
                     dt_util.now(),
                     self._boiler_on_seconds(),
                     str(self.core_state.get("boiler_demand", BOILER_NONE)),
@@ -5112,6 +5134,155 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.core_state["last_reason"] = "Diagnostic FoxCat : " + " | ".join(parts)
         self.async_set_updated_data(self._build_data(snap))
 
+    # MÉTHODE : FoxCatEnergyCoordinator._on_weather_refresh — Minuterie du conseil météo
+    @callback
+    def _on_weather_refresh(self, now: datetime) -> None:
+        self.hass.async_create_task(self.async_refresh_weather())
+
+    # MÉTHODE : FoxCatEnergyCoordinator._on_weather_settle — Règle le journal de fiabilité avant minuit
+    @callback
+    def _on_weather_settle(self, now: datetime) -> None:
+        self.hass.async_create_task(self._async_settle_weather_journal())
+
+    # MÉTHODE : FoxCatEnergyCoordinator._async_settle_weather_journal — Compare la prévision du matin à la production réelle
+    async def _async_settle_weather_journal(self) -> None:
+        try:
+            pv_kwh = float(self.accounting.view()["today"]["pv_kwh"])
+        except (KeyError, TypeError, ValueError):
+            return
+        if weather_logic.settle_day(self.weather_journal, dt_util.now().date(), pv_kwh):
+            await self._async_save()
+            self.async_set_updated_data(self._build_data())
+
+    # MÉTHODE : FoxCatEnergyCoordinator._forecast_kwh — Lit un capteur de prévision solaire en kWh
+    def _forecast_kwh(self, entity_id: str | None) -> float | None:
+        value = self._optional_float_state(entity_id)
+        if value is None:
+            return None
+        state = self.hass.states.get(entity_id) if entity_id else None
+        unit = str(state.attributes.get("unit_of_measurement", "")) if state else ""
+        return value / 1000.0 if unit == "Wh" else value
+
+    # MÉTHODE : FoxCatEnergyCoordinator._async_fetch_weather_forecast — Prévision horaire, sinon quotidienne
+    async def _async_fetch_weather_forecast(self, entity_id: str) -> tuple[list[dict[str, Any]], bool]:
+        for forecast_type in ("hourly", "daily"):
+            try:
+                response = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": entity_id, "type": forecast_type},
+                    blocking=True,
+                    return_response=True,
+                )
+            except Exception:  # type non pris en charge par l'entité, ou entité indisponible
+                continue
+            items = ((response or {}).get(entity_id) or {}).get("forecast") or []
+            if items:
+                return list(items), forecast_type == "daily"
+        return [], False
+
+    # MÉTHODE : FoxCatEnergyCoordinator._daylight_hours — Durée du jour (lever à coucher) en heures
+    def _daylight_hours(self, day) -> int:
+        rise = sun_helper.get_astral_event_date(self.hass, "sunrise", day)
+        setv = sun_helper.get_astral_event_date(self.hass, "sunset", day)
+        return int(round((setv - rise).total_seconds() / 3600.0)) if rise and setv and setv > rise else 0
+
+    # MÉTHODE : FoxCatEnergyCoordinator._weather_points — Convertit la prévision brute en points avec heures de jour
+    def _weather_points(self, items: list[dict[str, Any]], daily_only: bool) -> list[weather_logic.HourPoint]:
+        sun_cache: dict[Any, tuple[datetime | None, datetime | None]] = {}
+
+        def sun_times(day):
+            if day not in sun_cache:
+                sun_cache[day] = (
+                    sun_helper.get_astral_event_date(self.hass, "sunrise", day),
+                    sun_helper.get_astral_event_date(self.hass, "sunset", day),
+                )
+            return sun_cache[day]
+
+        daylight_hours_of = self._daylight_hours
+
+        def is_daylight(at: datetime) -> bool:
+            local = dt_util.as_local(at) + timedelta(minutes=30)  # milieu de l'heure
+            rise, setv = sun_times(local.date())
+            return bool(rise and setv and rise <= local < setv)
+
+        tz = dt_util.DEFAULT_TIME_ZONE
+        if daily_only:
+            return weather_logic.build_day_points(items, daylight_hours_of=daylight_hours_of, tz=tz)
+        return weather_logic.build_hour_points(items, is_daylight=is_daylight, tz=tz)
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_refresh_weather — Met à jour le conseil météo (consultatif)
+    async def async_refresh_weather(self, force: bool = False) -> None:
+        entity_id = self.config.get(CONF_WEATHER_ENTITY)
+        now = dt_util.now()
+        if not entity_id or not bool(self.settings.get("weather_advice_enabled", True)):
+            self._weather_cache = None
+            self.weather_advice = weather_logic.WeatherAdvice(
+                reason="Conseil météo désactivé." if entity_id else "Aucune entité météo configurée."
+            )
+            self.async_set_updated_data(self._build_data())
+            return
+        cache = self._weather_cache
+        if force or cache is None or (now - cache[2]) >= timedelta(minutes=30):
+            try:
+                items, daily_only = await self._async_fetch_weather_forecast(str(entity_id))
+                if items:
+                    self._weather_cache = (self._weather_points(items, daily_only), daily_only, now)
+            except Exception as err:  # pragma: no cover - la météo ne doit jamais gêner l'EMS
+                _LOGGER.warning("FoxCat météo : prévision illisible (%s)", err)
+        cache = self._weather_cache
+        if cache is None:
+            self.weather_advice = weather_logic.WeatherAdvice(
+                reason="Aucune prévision reçue de l'entité météo."
+            )
+        else:
+            points, daily_only, fetched_at = cache
+            thermal = self._boiler_thermal_view()
+
+            def solar_kwh_for(day) -> float | None:
+                if day == now.date():
+                    return self._forecast_kwh(self.config.get(CONF_FORECAST_REMAINING_TODAY))
+                if (day - now.date()).days == 1:
+                    return self._forecast_kwh(self.config.get(CONF_FORECAST_TOMORROW))
+                return None
+
+            self.weather_advice = weather_logic.build_advice(
+                now,
+                points,
+                daily_only=daily_only,
+                forecast_updated_at=fetched_at,
+                solar_kwh_for=solar_kwh_for,
+                boiler_missing_kwh=thermal.get("energy_missing_kwh"),
+                day_hours=self._daylight_hours,
+                min_confidence=float(self.settings.get("weather_min_confidence_pct", 60.0)),
+            )
+            if 5 <= now.hour < 10 and self.weather_advice.available:
+                today = next((d for d in self.weather_advice.days if d.day == now.date()), None)
+                if today and weather_logic.record_prediction(self.weather_journal, today.day, today.label, today.sun_index):
+                    await self._async_save()
+        self.async_set_updated_data(self._build_data())
+
+    # MÉTHODE : FoxCatEnergyCoordinator._weather_hold — Report optionnel de la chauffe réseau du boiler
+    def _weather_hold(self, snapshot: EnergySnapshot) -> bool:
+        enabled = bool(self.settings.get("weather_advice_enabled", True)) and bool(
+            self.settings.get("weather_boiler_hold_enabled", False)
+        )
+        advice = self.weather_advice
+        if tariff_dimensions(self.settings).dynamic:
+            held, why = False, "Tarif dynamique : le report météo ne s'applique pas (le planificateur décide)."
+        elif advice.updated_at is not None and (dt_util.now() - advice.updated_at) > timedelta(minutes=60):
+            held, why = False, "Conseil météo trop ancien."
+        else:
+            held, why = weather_logic.should_hold_boiler_hc_start(
+                advice,
+                enabled=enabled,
+                boiler_temp_c=float(snapshot.boiler_temp_c),
+                floor_c=float(self.settings.get("weather_hold_floor_c", 38.0)),
+                min_confidence=float(self.settings.get("weather_min_confidence_pct", 60.0)),
+            )
+        self.weather_hold_state = {"active": held, "reason": why}
+        return held
+
     # MÉTHODE : FoxCatEnergyCoordinator.async_analyze_solar — traitement asynchrone : analyze solar
     async def async_analyze_solar(self, analysis_type: str = "RÉÉVALUATION MANUELLE") -> None:
         if not bool(self.settings.get("solar_advisor_enabled")):
@@ -5360,6 +5531,12 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
             "machine_cycles": self.machine_cycle_manager.snapshot(dt_util.now()),
             "machine_learning": self.machine_learning.view(),
             "solar": self.solar_forecast,
+            "weather": {
+                "entity": self.config.get(CONF_WEATHER_ENTITY),
+                "advice": self.weather_advice,
+                "hold": dict(self.weather_hold_state),
+                "reliability": weather_logic.hit_rate(self.weather_journal, 30, today=dt_util.now().date()),
+            },
             "prices": prices,
             "economic": economic,
             "boiler_thermal": self._boiler_thermal_view(snap),
