@@ -3178,7 +3178,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             str(self.settings.get("mode")) != MODE_MANUAL
             and snapshot.boiler_on
             and snapshot.machine_active
-            and not protected_cycle_boiler_allowed(snapshot, self.settings)
+            and not protected_cycle_boiler_allowed(snapshot, self.settings, hc_parallel=self._hc_parallel_open())
         ):
             await self.async_command_boiler(
                 BOILER_STOP,
@@ -3288,7 +3288,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             and intent.action in {BOILER_HEAT_45, BOILER_BOOST_65}
             and str(self.settings.get("network_policy", NETWORK_POLICY_COMPENSATION)) != NETWORK_POLICY_COMPENSATION
             and snapshot.machine_active
-            and not protected_cycle_boiler_allowed_stable(snapshot, t0, self.settings)
+            and not protected_cycle_boiler_allowed_stable(snapshot, t0, self.settings, hc_parallel=self._hc_parallel_open())
         ):
             available = max(snapshot.grid_net_w + (snapshot.boiler_power_w if snapshot.boiler_on else 0.0), 0.0)
             required = float(self.settings["boiler_power_w"])
@@ -3554,7 +3554,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # les cycles machines. La sécurité thermique reste souveraine.
         if str(self.core_state.get("boiler_user_override", "AUTO")) == "FORCE_ON":
             return False
-        if snap.machine_active and not protected_cycle_boiler_allowed(snap, self.settings):
+        if snap.machine_active and not protected_cycle_boiler_allowed(snap, self.settings, hc_parallel=self._hc_parallel_open()):
             return True
         if str(self.settings.get("mode")) == MODE_MANUAL:
             return True
@@ -3606,7 +3606,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 and mode != MODE_MANUAL
                 and snap.boiler_on
                 and snap.machine_active
-                and not protected_cycle_boiler_allowed(snap, self.settings)
+                and not protected_cycle_boiler_allowed(snap, self.settings, hc_parallel=self._hc_parallel_open())
             ):
                 await self.async_command_boiler(
                     BOILER_STOP,
@@ -5480,6 +5480,20 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
         self._comparison_cache = (now, result)
         return result
 
+    # MÉTHODE : FoxCatEnergyCoordinator._hc_parallel_open — Le boiler peut-il chauffer en HC pendant un cycle machine ?
+    def _hc_parallel_open(self) -> bool:
+        """Bi-horaire, heures creuses, boiler autorisé en HC et option active : un cycle machine ne coupe plus le boiler.
+
+        Les limites de puissance (consommation totale, import réseau) restent contrôlées par ``hc_parallel_headroom_ok``.
+        """
+        if not bool(self.settings.get("boiler_hc_parallel_machines", True)):
+            return False
+        if not bool(self.settings.get("boiler_allow_hc", True)):
+            return False
+        if str(self.settings.get("tariff_regime", TARIFF_TOU)) != TARIFF_TOU:
+            return False
+        return tariff_period(dt_util.now(), self.settings) == "HC"
+
     # MÉTHODE : FoxCatEnergyCoordinator._sync_sockets_with_plan — Réconcilie les prises quand le plan change
     def _sync_sockets_with_plan(self, machine_states: list[dict[str, Any]]) -> None:
         """Déclenche une réconciliation des prises dès que « départ autorisé », « plage ouverte » ou « gestion »
@@ -5568,7 +5582,8 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
             "machine_guard": {
                 "active": snap.machine_active,
                 "boiler_surplus_available_w": boiler_surplus_before_load_w(snap),
-                "boiler_allowed": protected_cycle_boiler_allowed(snap, self.settings),
+                "boiler_allowed": protected_cycle_boiler_allowed(snap, self.settings, hc_parallel=self._hc_parallel_open()),
+                "hc_parallel": self._hc_parallel_open(),
             },
             "machines": machines_view,
             "machine_window": {machine.machine_id: machine_allowed(machine, dt_util.now()) for machine in self.controllable_machines},
