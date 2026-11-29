@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.708** |
+| Version de l'intégration | **1.7.709** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -133,6 +133,8 @@ Toutes les combinaisons existent, par exemple Impact avec un contrat fixe, ou bi
 
 ### Prix tout compris
 
+**Unité des prix (1.7.709)** : les capteurs de prix lus par la tarification (courant, suivant, injection, HP, HC, minimum, maximum, moyenne) sont convertis en €/kWh selon leur unité (€/MWh, c€/kWh) ; un prix qui reste supérieur à 5 €/kWh en valeur absolue est ignoré, avec un avertissement dans le journal. Avec « négatif = rémunération », le prix d'injection courant est inversé comme la série de prévision. Les séries de prévision de prix ne sont pas converties.
+
 Case **« Mes prix sont tout compris »** (décochée par défaut) : si le prix lu contient déjà réseau, taxes et marge, FoxCat n'y ajoute plus de complément de distribution, ce qui évite un double comptage.
 
 ### Prix fixe, variable, intégration externe
@@ -203,6 +205,8 @@ Flux de prix (en ligne, tampon local, repli), prix d'achat actif et suivant, val
 
 ## 7. Comptabilité énergétique et financière
 
+*Changement d'heure (1.7.709) : la comptabilité, la série au quart d'heure, les actifs virtuels et les durées du planificateur dynamique comptent en temps réel (UTC) ; au passage à l'heure d'été, 15 s ne comptent plus pour 3 615 s. Les planificateurs de charges flexibles et bi-horaire n'ont pas été revus sur ce point.*
+
 FoxCat produit, **par jour, par mois et par année** :
 
 - énergie : consommation maison, production, autoconsommation, prélèvement, réinjection, taux d'autoconsommation et d'autonomie ;
@@ -234,6 +238,8 @@ Comportement :
 - **Heures creuses (bi-horaire)** : démarrage sur le réseau seulement au dernier failback (voir ci-dessus). Les anciens réglages d'« agressivité solaire » sont **inactifs**.
 - **Dynamique** : arbitrage thermique selon le prix. Un modèle (volume, puissance, eau froide à 15 °C) estime la durée de chauffe et réserve les créneaux les moins chers.
 - **Délestage** : le boiler peut être coupé pendant une pointe de consommation.
+- **Anti-légionelle (1.7.709)** : l'interrupteur « Anti-légionelle : programmer un cycle (heures creuses) » arme **un** cycle. En heures creuses d'un contrat bi-horaire, le boiler est piloté à la température du cycle (65 °C par défaut, 60 à 70 °C) ; FoxCat cumule le temps passé à « consigne − 1 °C » ou plus. Quand le **maintien minimum** (60 min par défaut, jamais moins) est atteint, le cycle se termine et l'interrupteur se **désarme tout seul** ; la date est mémorisée. Le maintien repart de zéro si les heures creuses se terminent ou si l'eau retombe de plus de 5 °C. Le cycle est refusé, avec la raison affichée, si le contrat n'a pas d'heures creuses, si le boiler est désactivé ou si la sécurité thermique est à moins de 2 °C de la consigne ; il est suspendu en mode Manuel ou régulation arrêtée. Sécurités, délestage, interverrouillage V2H et ordres de l'utilisateur gardent la priorité. Le **planificateur bi-horaire** expose le cycle (programmé, maintenant, maintien, début, fin estimée) et les dashboards 1.9.0 l'affichent dans une voie « Anti-légionelle » sous le boiler.
+- **Cohérence des températures (1.7.709)** : les consignes de confort et de boost sont plafonnées à « sécurité − 2 °C » (saisie, rechargement, profils). La sécurité n'est jamais relevée automatiquement.
 - **Commande forcée** (forcer la marche ou l'arrêt) : elle expire après 6 h par défaut (réglable, 0 = illimitée) et rend la main à l'EMS. Les vitesses de chauffe (10 °C/h) et de refroidissement (0,5 °C/h) servent au calcul du dernier failback et sont réglables.
 
 ## 9. Onduleur et PRI / RRCR
@@ -292,7 +298,7 @@ Les tensions améliorent la précision du calcul ; elles **ne détectent pas** u
 
 ## 13. Batterie et véhicule électrique
 
-- **Simulateur** de batterie domestique et de véhicule virtuels : désactivé par défaut, **sans commande physique**, isolé du registre réel. Il sert à estimer ce qu'apporterait un équipement avant de l'acheter. Les valeurs simulées sont distinguées des mesures réelles.
+- **Simulateur** de batterie domestique et de véhicule virtuels (la réserve est bornée entre le SoC minimum et maximum ; une configuration invalide désactive le simulateur sans bloquer l'intégration) : désactivé par défaut, **sans commande physique**, isolé du registre réel. Il sert à estimer ce qu'apporterait un équipement avant de l'acheter. Les valeurs simulées sont distinguées des mesures réelles.
 - **Arbitrage virtuel** à l'achat et à la revente tenant compte de l'écart de prix et du coût d'usure.
 - **V2H physique** : fonction distincte, *opt-in*, avec commande configurée explicitement, réserve de mobilité obligatoire et interverrouillage avec le chauffe-eau de confort. Couper la régulation ou passer en Manuel arrête la décharge.
 
@@ -359,6 +365,8 @@ L'état du dashboard (version active, versions disponibles, dashboard personnali
 FoxCat peut piloter des équipements électriques. Validez capteurs, polarités, actionneurs et limites physiques avant d'activer la régulation. Gardez les protections matérielles en place : le logiciel n'est **pas** un dispositif de sécurité certifié. **Retour arrière immédiat** : coupez « Régulation FoxCat active », libérez l'onduleur à 100 %, puis restaurez la version précédente.
 
 Le dépôt est en développement actif. Tests et simulations ne remplacent pas une validation sur l'installation réelle.
+
+**Anti-légionelle : non validée en fonctionnement.** La logique et son branchement dans le coordinateur sont testés, et le code de la voie du planificateur a été exécuté avec des données de test. Un cycle réel sur votre boiler et le rendu dans Home Assistant n'ont pas été essayés ; observez un premier cycle. Un audit croisé des algorithmes ([`docs/algorithmes/ANOMALIES_CROISEES.md`](docs/algorithmes/ANOMALIES_CROISEES.md)) liste les failles encore ouvertes.
 
 **Conseil météo : non validé en fonctionnement.** Il a été testé par tests unitaires et de branchement, et la carte a été rendue dans un navigateur de test. L'appel réel à la prévision de votre intégration météo (heures de lever et de coucher, nébulosité absente chez certains fournisseurs), le formulaire de configuration et le rendu dans Home Assistant n'ont pas été essayés. Le report du boiler reste désactivé tant que vous ne l'activez pas ; commencez par observer les conseils et la fiabilité.
 
