@@ -181,6 +181,8 @@ from ..domain.engine import pri_feedback as pri_feedback_logic
 from ..domain.engine import boiler_probe as probe_logic
 from ..domain.engine import runtime_rules as rules
 from ..domain import health as health_logic
+from ..domain import error_journal as journal_logic
+from ..domain.engine import boiler_execution as exec_logic
 from ..domain.tariff.tariff import distribution_period, is_offpeak, price_status, tariff_boundaries, tariff_period
 from ..domain.pricing.economic_optimizer import (
     PricePoint,
@@ -287,6 +289,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "execution_command": "NONE",
             "execution_retries": 0,
             "execution_failure_reason": "",
+            "execution_verify_failed_at": None,
             "fsm_status": "OK",
             "fsm_transition_count": 0,
             "fsm_last_transition_at": None,
@@ -393,6 +396,13 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.health_tracker = health_logic.AlertTracker()
         self.boiler_probe_guard = probe_logic.BoilerProbeGuard()
         self._health_notified: set[str] = set()
+        # Journal des erreurs : un par moteur et un global (sauvegardé, borné).
+        self.error_journal = journal_logic.ErrorJournal()
+        self._health_titles: dict[str, tuple[str, str]] = {}
+        self._journal_boiler_last: tuple[str, str] | None = None
+        self._journal_boiler_open = False
+        self._journal_pri_last_error = ""
+        self._journal_dirty = False
         self._unsubs: list[Any] = []
         # V1.6.150 : les deux corps sont cadencés par la même publication réseau
         # mais ne partagent plus aucun verrou d'exécution.
@@ -670,6 +680,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             sf = stored.get("solar_forecast")
             if isinstance(sf, dict):
                 self.solar_forecast = SolarForecast(**{k: sf.get(k, getattr(SolarForecast(), k)) for k in SolarForecast.__dataclass_fields__})
+            self.error_journal.restore(stored.get("error_journal"))
             journal = stored.get("weather_journal")
             if isinstance(journal, dict):
                 self.weather_journal = {
@@ -793,6 +804,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "heating_applied_c": self.heating_applied_c,
                 "heating_setpoint_tracks": self.heating_setpoint_tracks,
                 "weather_journal": self.weather_journal,
+                "error_journal": self.error_journal.dump(),
                 "solar_forecast": {
                     "available": self.solar_forecast.available,
                     "start": self.solar_forecast.start,
@@ -3527,6 +3539,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "execution_status": "QUEUED",
                 "execution_retries": 0,
                 "execution_failure_reason": "",
+                "execution_verify_failed_at": None,
             }
         )
 
@@ -3580,34 +3593,38 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.core_state["execution_status"] = "CANCELLED"
             raise
 
+    # MÉTHODE : FoxCatEnergyCoordinator._boiler_verdict — Compare l'état constaté à celui que la commande devait produire
+    def _boiler_verdict(self, command: str, snap: EnergySnapshot) -> tuple[str, str]:
+        climate_id = self.config.get(CONF_BOILER_CLIMATE)
+        climate = self.hass.states.get(climate_id) if climate_id else None
+        climate_state = climate.state if climate else "unavailable"
+        # A-07 : l'attribut peut exister à None (thermostat éteint) : jamais float(None).
+        setpoint = rules.attr_float(climate.attributes.get("temperature")) if climate else 0.0
+        verdict = exec_logic.check(command, climate_state, setpoint, self._boost_setpoint(), bool(snap.boiler_on))
+        return verdict, climate_state
+
     # MÉTHODE : FoxCatEnergyCoordinator._verify_boiler_execution — Verify boiler execution
     async def _verify_boiler_execution(self, command: str) -> None:
+        """Vérifie la commande à +30 s puis +60 s : le capteur de puissance ne se rafraîchit que toutes les 30 s."""
         try:
-            for attempt in range(4):
-                await asyncio.sleep(8 if attempt == 0 else 5)
+            elapsed = 0.0
+            last_index = len(exec_logic.VERIFY_AT_S) - 1
+            for attempt, at_s in enumerate(exec_logic.VERIFY_AT_S):
+                await asyncio.sleep(at_s - elapsed)
+                elapsed = at_s
                 snap = self.snapshot()
-                climate = self.hass.states.get(self.config.get(CONF_BOILER_CLIMATE)) if self.config.get(CONF_BOILER_CLIMATE) else None
-                climate_state = climate.state if climate else "unavailable"
-                # A-07 : l'attribut peut exister à None (thermostat éteint) : jamais float(None).
-                setpoint = rules.attr_float(climate.attributes.get("temperature")) if climate else 0.0
-                command_off = command.startswith("BOILER_OFF") or command == "ECS_MODULE_OFF"
-                command_boost = command in {"ECS_MODULE_ON_65", "ECS_MODULE_UPGRADE_65", "ECS_MODULE_SET_65"}
-                logical_ok = climate_state == "off" if command_off else climate_state == "heat"
-                if command_boost and not command_off:
-                    logical_ok = logical_ok and setpoint >= self._boost_setpoint() - 1
-                physical_ok = (not snap.boiler_on) if command_off else snap.boiler_on
-                if logical_ok and physical_ok:
+                verdict, climate_state = self._boiler_verdict(command, snap)
+                if verdict == exec_logic.OK:
                     self.core_state["execution_status"] = "OK"
                     self.core_state["execution_failure_reason"] = ""
-                    self.core_state["execution_retries"] = attempt
+                    self.core_state["execution_verify_failed_at"] = None
                     self.async_set_updated_data(self._build_data())
                     return
-                if attempt >= 3:
+                if attempt >= last_index:
                     self.core_state["execution_status"] = "FAILED"
-                    self.core_state["execution_retries"] = 3
-                    self.core_state["execution_failure_reason"] = (
-                        f"Commande {command} non exécutée après 3 tentatives. Climate={climate_state}, "
-                        f"boiler={snap.boiler_power_w:.0f} W."
+                    self.core_state["execution_verify_failed_at"] = dt_util.utcnow()
+                    self.core_state["execution_failure_reason"] = exec_logic.failure_reason(
+                        command, climate_state, snap.boiler_power_w, verdict
                     )
                     self.async_set_updated_data(self._build_data())
                     return
@@ -3616,15 +3633,84 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.core_state["execution_failure_reason"] = "Retry bloqué par sécurité, priorité machine, mode ou autorisation."
                     self.async_set_updated_data(self._build_data())
                     return
-                self.core_state["execution_status"] = "RETRY"
-                self.core_state["execution_retries"] = attempt + 1
-                await self._retry_boiler_command(command)
+                if verdict == exec_logic.LOGICAL_KO:
+                    # Le thermostat n'a pas pris l'ordre : on le renvoie. Si seul le capteur
+                    # de puissance n'a pas encore bougé, renvoyer l'ordre ne servirait à rien.
+                    self.core_state["execution_status"] = "RETRY"
+                    self.core_state["execution_retries"] = attempt + 1
+                    await self._retry_boiler_command(command)
+                else:
+                    self.core_state["execution_status"] = "SENT"
         except asyncio.CancelledError:
             return
         except Exception as err:  # pragma: no cover - HA runtime defensive path
             _LOGGER.exception("FoxCat boiler verifier error: %s", err)
             self.core_state["execution_status"] = "FAILED"
             self.core_state["execution_failure_reason"] = str(err)
+
+    # MÉTHODE : FoxCatEnergyCoordinator._reconcile_boiler_execution — Réévalue un échec de vérification quand la chauffe apparaît plus tard
+    def _reconcile_boiler_execution(self, snap: EnergySnapshot) -> None:
+        """Un « FAILED » issu de la vérification redevient « OK » si la commande est finalement constatée."""
+        failed_at = self.core_state.get("execution_verify_failed_at")
+        if str(self.core_state.get("execution_status")) != "FAILED" or failed_at is None:
+            return
+        ago = (dt_util.utcnow() - failed_at).total_seconds()
+        if not exec_logic.can_reconcile(ago):
+            self.core_state["execution_verify_failed_at"] = None   # trop ancien : l'échec reste acquis
+            return
+        command = str(self.core_state.get("execution_command", "NONE"))
+        if command == "NONE":
+            return
+        verdict, _climate_state = self._boiler_verdict(command, snap)
+        if verdict != exec_logic.OK:
+            return
+        self.core_state["execution_status"] = "OK"
+        self.core_state["execution_failure_reason"] = ""
+        self.core_state["execution_verify_failed_at"] = None
+        self.core_state["execution_recovered_late_s"] = round(ago + exec_logic.VERIFY_AT_S[-1])
+
+    # MÉTHODE : FoxCatEnergyCoordinator.journal_record — Ajoute une entrée au journal des erreurs (moteur + global)
+    def journal_record(
+        self,
+        engine: str,
+        code: str,
+        severity: str,
+        message: str,
+        state: str = journal_logic.EVENT,
+        *,
+        source: str = "moteur",
+        now: datetime | None = None,
+    ) -> None:
+        self.error_journal.record(now or dt_util.utcnow(), engine, code, severity, message, state, source)
+        self._journal_dirty = True
+
+    # MÉTHODE : FoxCatEnergyCoordinator._journal_observe — Journalise les échecs des moteurs sans toucher à chaque site d'erreur
+    def _journal_observe(self) -> None:
+        """Observe l'état des moteurs à chaque calcul : un changement d'échec devient une entrée de journal."""
+        status = str(self.core_state.get("execution_status", "IDLE"))
+        reason = str(self.core_state.get("execution_failure_reason", "") or "")
+        key = (status, reason)
+        command = str(self.core_state.get("execution_command", "NONE"))
+        if status in {"FAILED", "TIMEOUT", "BLOCKED"} and key != self._journal_boiler_last:
+            severity = health_logic.MAJOR if status == "BLOCKED" else health_logic.CRITICAL
+            self.journal_record("boiler", f"EXEC_{status}", severity, f"{command} : {reason or status}", journal_logic.RAISED)
+            self._journal_boiler_last = key
+            self._journal_boiler_open = True
+        elif status == "OK" and self._journal_boiler_open:
+            late = self.core_state.pop("execution_recovered_late_s", None)
+            text = (
+                f"{command} : commande finalement confirmée (environ {late} s après l'envoi)."
+                if late else f"{command} : commande confirmée."
+            )
+            self.journal_record("boiler", "EXEC_OK", health_logic.MAJOR, text, journal_logic.CLEARED)
+            self._journal_boiler_last = None
+            self._journal_boiler_open = False
+        error = str(self.pri_state.get("actuator_last_error", "") or "")
+        if error and error != self._journal_pri_last_error:
+            self.journal_record("onduleur", "RRCR_ERREUR", health_logic.CRITICAL, error, journal_logic.RAISED)
+        elif not error and self._journal_pri_last_error:
+            self.journal_record("onduleur", "RRCR_ERREUR", health_logic.MAJOR, "Commande RRCR de nouveau confirmée.", journal_logic.CLEARED)
+        self._journal_pri_last_error = error
 
     # MÉTHODE : FoxCatEnergyCoordinator._execution_blocked — Execution blocked
     def _execution_blocked(self, command: str, snap: EnergySnapshot) -> bool:
@@ -4444,7 +4530,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             pri_enabled=bool(self.settings.get("pri_enabled")),
             pri_relays_readable=pri_relays_readable,
             actuator_status=str(self.core_state.get("execution_status", "IDLE")),
-            actuator_error=str(self.core_state.get("actuator_last_error", "") or ""),
+            actuator_error=str(self.core_state.get("execution_failure_reason", "") or ""),
             unavailable_machines=machines_down,
             price_feed_state=str((prices.get("price_feed") or {}).get("state", "LOCAL")),
             internet_online=self.connectivity.online,
@@ -4458,7 +4544,24 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # MÉTHODE : FoxCatEnergyCoordinator._health_view — Alertes de panne visibles, avec temporisation
     def _health_view(self, snap: EnergySnapshot, prices: dict[str, Any]) -> dict[str, Any]:
         alerts = health_logic.evaluate(self._health_inputs(snap, prices))
-        visible, _raised, _cleared = self.health_tracker.update(alerts, dt_util.utcnow())
+        now = dt_util.utcnow()
+        visible, raised, cleared = self.health_tracker.update(alerts, now)
+        by_code = {row["code"]: row for row in visible}
+        for code in sorted(raised):
+            row = by_code.get(code)
+            if row is None:
+                continue
+            self._health_titles[code] = (row["titre"], row["severite"])
+            self.journal_record(
+                journal_logic.engine_for_alert(code), code, row["severite"],
+                f"{row['titre']} — {row['detail']}", journal_logic.RAISED, source="sante", now=now,
+            )
+        for code in sorted(cleared):
+            title, severity = self._health_titles.pop(code, (code, health_logic.MAJOR))
+            self.journal_record(
+                journal_logic.engine_for_alert(code), code, severity,
+                f"{title} : retour à la normale.", journal_logic.CLEARED, source="sante", now=now,
+            )
         return {
             "status": health_logic.overall_status(visible),
             "count": len(visible),
@@ -4466,6 +4569,13 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "critical": sum(1 for row in visible if row["severite"] == health_logic.CRITICAL),
             "major": sum(1 for row in visible if row["severite"] == health_logic.MAJOR),
         }
+
+    # MÉTHODE : FoxCatEnergyCoordinator._journal_view — Journal des erreurs publié aux capteurs (sauvegardé s'il a changé)
+    def _journal_view(self) -> dict[str, Any]:
+        if self._journal_dirty:
+            self._journal_dirty = False
+            self.hass.async_create_task(self._async_save())
+        return self.error_journal.view()
 
     # MÉTHODE : FoxCatEnergyCoordinator._sync_health_notifications — Notification persistante et événement par alerte
     def _sync_health_notifications(self, health: dict[str, Any] | None) -> None:
@@ -5613,6 +5723,8 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
     # MÉTHODE : FoxCatEnergyCoordinator._build_data — Build data
     def _build_data(self, snapshot: EnergySnapshot | None = None) -> dict[str, Any]:
         snap = snapshot or self.snapshot()
+        self._reconcile_boiler_execution(snap)
+        self._journal_observe()
         rrcr_code = self._rrcr_code() if all(self.config.get(k) for k in (CONF_PRI_L1, CONF_PRI_L2, CONF_PRI_L3, CONF_PRI_L4)) else "----"
         level = RRCR_CODE_TO_LEVEL.get(rrcr_code, -1)
         self.pri_state["current_level"] = level
@@ -5662,6 +5774,7 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
             "legacy_conflict": self._legacy_conflict(),
             "load_shed": {**self.load_shed_state, **self._peak_view(snap)},
             "health": self._health_view(snap, prices),
+            "error_journal": self._journal_view(),
             "connectivity": backup_logic.status_view(
                 online=self.connectivity.online,
                 since=self.connectivity.since,
