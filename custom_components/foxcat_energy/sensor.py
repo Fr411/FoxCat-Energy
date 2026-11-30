@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, UnitOfPower, UnitOfTemperature, UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import (
     ACCOUNTING_APPLIANCE_LABELS,
@@ -43,6 +44,31 @@ _WEATHER_NOTICE = "Conseil, non appliqué"
 
 def _weather_iso(value: Any) -> str | None:
     return value.isoformat() if hasattr(value, "isoformat") else None
+
+
+# Un capteur « journal des erreurs » par moteur : (clé de moteur, libellé, appareil d'origine).
+_JOURNAL_ENGINE_SENSORS: tuple[tuple[str, str, str], ...] = (
+    ("boiler", "Boiler", "boiler"),
+    ("onduleur", "Onduleur", "pri"),
+    ("machines", "Machines", "machines"),
+    ("ems", "Mesures EMS", "ems"),
+    ("tarification", "Tarification", "pricing"),
+    ("systeme", "Système", "ems"),
+)
+
+
+def _journal_state(view: dict[str, Any]) -> str:
+    """Dernière entrée du journal en une ligne (heure locale), ou « Aucune erreur »."""
+    last = view.get("last")
+    if not last:
+        return "Aucune erreur"
+    when = dt_util.parse_datetime(str(last.get("heure", "")))
+    stamp = dt_util.as_local(when).strftime("%d/%m %H:%M") if when else "?"
+    return f"{stamp} · {last.get('etat', '')} · {last.get('message', '')}"[:250]
+
+
+def _journal_attributes(view: dict[str, Any]) -> dict[str, Any]:
+    return {"nombre_entrees": view.get("count", 0), "entrees": view.get("entries", [])}
 
 
 def _weather_day_attributes(d: dict[str, Any]) -> dict[str, Any]:
@@ -246,6 +272,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         FoxCatValueSensor(c, "periode_distribution_belgique", "Période de distribution Belgique", "mdi:clock-outline", "pricing", lambda d: d["prices"].get("distribution_period")),
         FoxCatValueSensor(c, "periode_tarifaire", "Période tarifaire", "mdi:clock-time-eight-outline", "pricing", lambda d: d["prices"].get("period")),
         FoxCatValueSensor(c, "sante_foxcat", "Santé FoxCat (alertes de panne)", "mdi:heart-pulse", "ems", lambda d: d["health"]["status"], attributes=lambda d: {"nombre_alertes": d["health"]["count"], "critiques": d["health"]["critical"], "majeures": d["health"]["major"], "alertes": d["health"]["alerts"]}),
+        FoxCatValueSensor(c, "journal_erreurs_foxcat", "Journal des erreurs FoxCat (global)", "mdi:text-box-search-outline", "ems", lambda d: _journal_state(d["error_journal"]["global"]), attributes=lambda d: _journal_attributes(d["error_journal"]["global"])),
+        *[
+            FoxCatValueSensor(c, f"journal_erreurs_{engine}", f"Journal des erreurs {label}", "mdi:text-box-search-outline", device, (lambda d, e=engine: _journal_state(d["error_journal"]["engines"][e])), attributes=(lambda d, e=engine: _journal_attributes(d["error_journal"]["engines"][e])))
+            for engine, label, device in _JOURNAL_ENGINE_SENSORS
+        ],
         FoxCatValueSensor(c, "flux_prix", "Flux de prix (en ligne / tampon local)", "mdi:cloud-check-outline", "pricing", lambda d: d["prices"].get("price_feed", {}).get("state"), attributes=lambda d: {k: v for k, v in d["prices"].get("price_feed", {}).items() if k != "state"}),
         FoxCatValueSensor(c, "statut_prix", "Statut du prix", "mdi:chart-line", "pricing", lambda d: d["prices"].get("status")),
         FoxCatValueSensor(c, "modele_cout", "Modèle de coût", "mdi:calculator-variant-outline", "pricing", lambda d: d["prices"].get("cost_model")),

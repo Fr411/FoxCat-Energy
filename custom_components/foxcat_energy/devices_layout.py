@@ -79,7 +79,7 @@ _PLANNER_PREFIXES = (
 # Santé et alertes : pannes, connectivité, mode Backup, fraîcheur des prix.
 _HEALTH_PREFIXES = ("health_", "backup_")
 _HEALTH_KEYS = frozenset(
-    {"sante_foxcat", "alerte_foxcat", "internet_en_ligne", "mode_backup_actif", "flux_prix"}
+    {"sante_foxcat", "alerte_foxcat", "journal_erreurs_foxcat", "internet_en_ligne", "mode_backup_actif", "flux_prix"}
 )
 # Machine Learning : apprentissage passif des cycles des machines.
 _LEARNING_PREFIXES = ("apprentissage_",)

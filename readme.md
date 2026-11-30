@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.710** |
+| Version de l'intégration | **1.7.711** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -178,6 +178,12 @@ FoxCat surveille sa propre santé et notifie ce qui ne fonctionne pas. **Critiqu
 **Sonde du boiler indisponible** : FoxCat n'assimile jamais l'absence de mesure à 0 °C. Dès que la sonde de température du boiler est illisible, toute commande de chauffe est refusée (y compris celle de l'utilisateur) et un boiler en train de chauffer est arrêté ; la chauffe reprend 60 secondes après le retour continu de la sonde. Au démarrage de Home Assistant, elle attend donc la première lecture.
 
 Sorties : capteur **« Santé FoxCat »** (`OK`, `MAJEUR`, `CRITIQUE`, avec la liste), capteur binaire **« Alerte de panne FoxCat »**, une **notification** dans Home Assistant par alerte, et l'événement `foxcat_energy_alert` pour envoyer un message sur téléphone (exemple : `docs/automations/alerte_panne_foxcat.yaml`). Les dashboards 1.9.0 affichent le titre et la cause de chaque alerte : tuile Santé sur mobile, bandeau d'Accueil sur tablette. Catalogue complet : [santé et alertes](docs/algorithmes/10_sante_alertes.md).
+
+**Vérification des commandes du boiler (1.7.711).** Après chaque ordre de chauffe ou d'arrêt, FoxCat vérifie à **+30 s puis +60 s** (deux trames d'un capteur de puissance rafraîchi toutes les 30 s) que le thermostat est dans l'état demandé **et** que la puissance mesurée le confirme. Il ne renvoie l'ordre que si le thermostat n'est pas dans l'état voulu ; si seule la puissance n'est pas encore vue, il attend la trame suivante. Sans confirmation à +60 s, la commande passe en `FAILED` avec la raison (thermostat ou puissance). Pendant 15 minutes, un `FAILED` issu de la vérification est **réévalué** à chaque calcul : si la commande est finalement constatée, il repasse en `OK` et l'alerte est levée. Les erreurs d'appel de service (erreur ou timeout Home Assistant) restent acquises. Code : `domain/engine/boiler_execution.py`. Testé avec le coordinateur réel (`tests/test_boiler_execution_wiring.py`) ; non vérifié sur une installation réelle au moment de la rédaction.
+
+**Journal des erreurs (1.7.711).** Un journal par moteur (Boiler, Onduleur, Machines, Mesures EMS, Tarification, Système) et un journal global, tenus par `domain/error_journal.py` : heure, moteur, code, gravité, état (apparu, résolu, événement) et texte ; les entrées identiques consécutives sont regroupées (compteur `n`). Sources : échecs d'exécution du boiler, erreurs de commande RRCR de l'onduleur et toutes les alertes de santé (apparition et levée). Capteurs : **« Journal des erreurs FoxCat (global) »** dans l'appareil Santé et alertes (100 entrées conservées, 30 exposées) et **« Journal des erreurs … »** par moteur dans l'appareil du moteur (30 conservées, 15 exposées). L'état est la dernière entrée, la liste complète est dans l'attribut `entrees`. Le journal est sauvegardé et survit à un redémarrage. Il n'est pas encore affiché dans les dashboards.
+
+**Corps de chauffe (1.7.711).** L'entité « Corps de chauffe détecté » (ex-« Boiler physique ») indique que FoxCat mesure la consommation du corps de chauffe (binaire du boiler allumé ou puissance supérieure à 200 W). Le ballon, lui, est toujours présent ; les dashboards 1.9.0 affichent « Corps de chauffe détecté » et « CORPS DE CHAUFFE NON DÉTECTÉ ».
 
 ### Publication des prix
 

@@ -4327,7 +4327,7 @@ views:
               ? { v: hm(startAt), s: `${dayLabel(startAt)} · ${until(startAt)}`, c: '#38bdf8', i: 'mdi:clock-start' }
               : { v: '—', s: reached ? 'consigne atteinte, aucun besoin' : 'aucun démarrage planifié', c: '#64748b', i: 'mdi:clock-outline' };
 
-            const status = securityActive ? 'SÉCURITÉ THERMIQUE' : running ? 'CHAUFFE EN COURS' : physical ? 'EN ATTENTE' : 'BALLON NON DÉTECTÉ';
+            const status = securityActive ? 'SÉCURITÉ THERMIQUE' : running ? 'CHAUFFE EN COURS' : physical ? 'EN ATTENTE' : 'CORPS DE CHAUFFE NON DÉTECTÉ';
             const statusIcon = securityActive ? 'mdi:shield-alert' : running ? 'mdi:fire' : physical ? 'mdi:pause-circle-outline' : 'mdi:help-circle-outline';
 
             /* ---------- JAUGES ---------- */
@@ -4700,7 +4700,7 @@ views:
 
                 <div class="sec"><span>AUTORISATIONS &amp; SÉCURITÉS</span><small>ÉTAT DES VERROUS</small></div>
                 <div class="pills">
-                  ${pill('Ballon physique détecté', physical, 'OUI', 'NON', true)}
+                  ${pill('Corps de chauffe détecté', physical, 'OUI', 'NON', true)}
                   ${pill('Gestion par FoxCat', managed, 'ACTIVE', 'INACTIVE')}
                   ${pill('Autorisation ECS', ecsEnabled, 'ACTIVE', 'INACTIVE')}
                   ${pill('Heures creuses', authorizedHC, 'OUI', 'NON')}
