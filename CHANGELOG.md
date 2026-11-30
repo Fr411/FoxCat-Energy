@@ -1,4 +1,12 @@
-# Changelog — FoxCat Energy V1.7.711
+# Changelog — FoxCat Energy V1.7.712
+
+## V1.7.712
+
+- **Dashboards 1.9.1 (tablette et mobile) : version affichée en filigrane.** Le pied de la page d'accueil porte, en petit et discret, `FOXCAT ENERGY · MOTEUR <version> · DASHBOARD TABLETTE|MOBILE 1.9.1`. La version du moteur est lue en direct sur le capteur « Version moteur FoxCat Energy » (celle qui tourne réellement) ; celle du dashboard est celle du fichier affiché. Les deux dashboards 1.9.1 sont de nouvelles versions (copies de 1.9.0, qui reste sélectionnable) ; ils sont recommandés. **Régénérez le dashboard** (sélecteur « Version du dashboard ») pour les obtenir ; un dashboard déjà installé garde l'ancien affichage.
+- **Dashboards 1.9.1 : numéros de version périmés retirés.** « Version 1.7.0 » (carte Diagnostic de la tablette, remplacée par « Moteur … · Dashboard 1.9.1 »), « V1.5.0 » (comptabilité) et « V1.3.200 » (cockpit mobile) ne figurent plus dans les libellés visibles.
+- **Correction : le capteur « Version moteur » affichait 1.7.708.** `const.py` n'avait pas suivi le manifeste depuis la 1.7.709 : le moteur se déclarait en 1.7.708 alors que 1.7.709 à 1.7.711 étaient installées. `VERSION` vaut maintenant 1.7.712, comme `manifest.json`.
+- **Règle de projet (CLAUDE.md).** Mise à jour systématique des dashboards et de leur version à chaque lot de changements ; une version de dashboard publiée n'est plus modifiée en place.
+- **Vérifié** : `tests/test_version_concordance.py` (version du moteur = manifeste, changelog et journal à jour, tablette et mobile au même numéro, manifestes cohérents, filigrane présent et à jour dans les fichiers les plus récents, plus aucun numéro de version périmé) ; les deux fichiers YAML 1.9.1 se chargent et le filigrane est bien le dernier élément de l'Accueil. **Non vérifié** : le rendu du filigrane dans un navigateur (carte `button-card`) et sa lecture du capteur dans Home Assistant.
 
 ## V1.7.711
 
