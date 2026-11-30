@@ -307,6 +307,8 @@ Les alertes sont actives par défaut, sans réglage.
 4. Pour couper les notifications : interrupteur **« Alertes de panne FoxCat (notifications) »**. Les capteurs restent.
 5. Test : désactivez le capteur de puissance réseau pendant plus de 2 minutes : l'alerte **« FoxCat ne reçoit plus les mesures »** apparaît, puis disparaît une minute après le retour du capteur.
 
+6. **Journal des erreurs (1.7.711).** Le capteur **« Journal des erreurs FoxCat (global) »** (appareil Santé et alertes) et un capteur **« Journal des erreurs … »** par moteur (Boiler, Onduleur, Machines, Mesures EMS, Tarification, Système, dans l'appareil correspondant) gardent l'historique des pannes. L'état affiche la dernière entrée (« Aucune erreur » sinon) ; ouvrez l'entité et lisez l'attribut `entrees` pour la liste (heure, code, gravité, apparu/résolu, texte). Le journal survit à un redémarrage. Non affiché dans les dashboards.
+
 Une alerte ne signale qu'une panne (capteur, commande, connexion). Un mauvais réglage ou un mauvais choix économique ne déclenche rien.
 
 ### 6.6 Comparateur de tarifs
@@ -586,6 +588,7 @@ Sauvegardez vos réglages avant d'expérimenter. Dans **Outils de développement
 | Comparateur : « kWh sans prix » | Créneaux sans prix connu | Vérifiez la continuité de vos capteurs de prix ; FoxCat n'invente aucun prix |
 | Capteur « Comparateur » ou « Coûts réseau » introuvable | Intégration non mise à jour | Mettez à jour, redémarrez, rechargez l'intégration |
 | Les graphiques de prix sont vides | Prix dynamique non lu | Vérifiez les entités de **Tarification dynamique** et le capteur **Price Analyzer V2** |
+| Boiler : « Commande … non confirmée après 60 s » alors qu'il chauffe | Le capteur de puissance du boiler se rafraîchit lentement ; FoxCat vérifie à 30 s et 60 s | Si la raison dit « Le thermostat a bien reçu l'ordre », attendez : la commande est réévaluée pendant 15 min et repasse à `OK`. Si elle dit « n'est pas passé dans l'état demandé », contrôlez l'entité thermostat du boiler |
 | Le boiler ne chauffe pas | Sécurité thermique, mode Manuel, gestion coupée | Contrôlez la température de la résistance, le mode EMS et « Boiler géré par FoxCat » |
 | Une machine reste à l'arrêt | Hors fenêtre, ou cycle protégé | Vérifiez la **fenêtre machines** et le statut de la machine |
 | Une machine ne se coupe plus ou ne démarre plus toute seule | Gestion automatique désactivée : FoxCat ne commande plus sa prise | Réactivez la gestion automatique de la machine, ou pilotez la prise à la main |
