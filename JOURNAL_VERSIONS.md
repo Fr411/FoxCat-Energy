@@ -4,7 +4,7 @@ Une ligne par version : version, date, résumé en une phrase, lien vers la pull
 
 | Version | Date | Résumé | Pull request |
 |---|---|---|---|
-| 1.7.712 | 2026-11-30 | Dashboards 1.9.1 (tablette et mobile) : versions du moteur et du dashboard en filigrane au pied de l'Accueil, numéros de version périmés retirés ; capteur « Version moteur » corrigé (affichait 1.7.708) ; règle CLAUDE.md sur la mise à jour des dashboards. | PR à renseigner |
+| 1.7.712 | 2026-11-30 | Dashboards 1.9.1 (tablette et mobile) : versions du moteur et du dashboard en filigrane au pied de l'Accueil, numéros de version périmés retirés ; capteur « Version moteur » corrigé (affichait 1.7.708) ; règle CLAUDE.md sur la mise à jour des dashboards. | [#98](https://github.com/Fr411/FoxCat-Energy/pull/98) |
 | 1.7.711 | 2026-11-30 | Boiler : commande vérifiée à 30 s et 60 s (capteur de puissance lent), échec réévalué si la chauffe apparaît plus tard ; journal des erreurs par moteur et global ; « Ballon physique » devient « Corps de chauffe détecté ». | [#97](https://github.com/Fr411/FoxCat-Energy/pull/97) |
 | 1.7.710 | 2026-11-29 | Planificateur : tuile « Anti-légionelle · prochain cycle » (tablette et mobile 1.9.0) ; dix fonds d'écran SVG par domaine pour un dashboard « FoxCat Energy ». | [#96](https://github.com/Fr411/FoxCat-Energy/pull/96) |
 | 1.7.709 | 2026-11-29 | Audit croisé : réserve de la batterie virtuelle bornée, températures du boiler plafonnées sous la sécurité, prix convertis en €/kWh, durées en temps réel au changement d'heure ; nouveau cycle anti-légionelle en heures creuses affiché dans le planificateur. | [#95](https://github.com/Fr411/FoxCat-Energy/pull/95) |
