@@ -1,0 +1,164 @@
+# Lumières LOGO : une entité `light` par sortie Q, liée au statut Node-RED.
+#
+# Principe : le LOGO fonctionne en télérupteur. Le bouton HA (button.nodered_<id>) envoie une
+# impulsion sur l'entrée réseau NI ; le statut de la sortie Q remonte dans le capteur
+# binaire (binary_sensor.nodered_<id>). La lumière ci-dessous lit ce statut (état on/off)
+# et n'envoie l'impulsion que si l'état demandé diffère de l'état réel : turn_on sur une
+# lampe déjà allumée ne l'éteint donc jamais.
+#
+# Les identifiants nodered_<id> sont l'id des nœuds « ha-entity-config » du flux
+# (propriété unique_id côté HA). À vérifier dans Paramètres > Entités si un id a été renommé.
+# À coller dans configuration.yaml (ou un package), puis « Recharger les entités template ».
+light:
+  - platform: template
+    lights:
+      logo_chambre:
+        friendly_name: "Chambre"
+        unique_id: logo_light_chambre
+        value_template: "{{ is_state('binary_sensor.nodered_0ffdc63a1723e617', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_0ffdc63a1723e617', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_0ffdc63a1723e617', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_e2c74e81ff4c940c}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_0ffdc63a1723e617', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_e2c74e81ff4c940c}
+      logo_salle_de_douche:
+        friendly_name: "Salle de douche"
+        unique_id: logo_light_salle_de_douche
+        value_template: "{{ is_state('binary_sensor.nodered_9a7d88552537fe51', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_9a7d88552537fe51', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_9a7d88552537fe51', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_897aef8911c96b98}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_9a7d88552537fe51', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_897aef8911c96b98}
+      logo_douche_et_ventilateur:
+        friendly_name: "Douche et ventilateur"
+        unique_id: logo_light_douche_et_ventilateur
+        value_template: "{{ is_state('binary_sensor.nodered_8e12f1f51f8e1b36', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_8e12f1f51f8e1b36', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_8e12f1f51f8e1b36', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_b4aea35cdb7b98a0}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_8e12f1f51f8e1b36', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_b4aea35cdb7b98a0}
+      logo_salle_de_bain:
+        friendly_name: "Salle de bain"
+        unique_id: logo_light_salle_de_bain
+        value_template: "{{ is_state('binary_sensor.nodered_bd4160873fbe9c8b', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_bd4160873fbe9c8b', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_bd4160873fbe9c8b', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_d9b5f72d1bee9294}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_bd4160873fbe9c8b', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_d9b5f72d1bee9294}
+      logo_chambre_natheo:
+        friendly_name: "Chambre Nathéo"
+        unique_id: logo_light_chambre_natheo
+        value_template: "{{ is_state('binary_sensor.nodered_b6b556f1c5be07f7', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_b6b556f1c5be07f7', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_b6b556f1c5be07f7', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_f51b03680244e5bf}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_b6b556f1c5be07f7', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_f51b03680244e5bf}
+      logo_applique_natheo:
+        friendly_name: "Applique Nathéo"
+        unique_id: logo_light_applique_natheo
+        value_template: "{{ is_state('binary_sensor.nodered_326a7c026de3f6c2', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_326a7c026de3f6c2', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_326a7c026de3f6c2', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_6ad1e603fc173952}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_326a7c026de3f6c2', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_6ad1e603fc173952}
+      logo_hall_de_nuit:
+        friendly_name: "Hall de nuit"
+        unique_id: logo_light_hall_de_nuit
+        value_template: "{{ is_state('binary_sensor.nodered_ab05ab947b413285', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_ab05ab947b413285', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_ab05ab947b413285', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_303aaaa14766792a}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_ab05ab947b413285', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_303aaaa14766792a}
+      logo_garage:
+        friendly_name: "Garage"
+        unique_id: logo_light_garage
+        value_template: "{{ is_state('binary_sensor.nodered_cea345facf077f24', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_cea345facf077f24', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_cea345facf077f24', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_134b3417f2f86823}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_cea345facf077f24', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_134b3417f2f86823}
+      logo_cuisine_applique:
+        friendly_name: "Cuisine applique"
+        unique_id: logo_light_cuisine_applique
+        value_template: "{{ is_state('binary_sensor.nodered_4a89e9a666978736', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_4a89e9a666978736', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_4a89e9a666978736', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_5c11ec5dce362a4c}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_4a89e9a666978736', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_5c11ec5dce362a4c}
+      logo_cuisine_spots:
+        friendly_name: "Cuisine spots"
+        unique_id: logo_light_cuisine_spots
+        value_template: "{{ is_state('binary_sensor.nodered_157e61e94caaf05f', 'on') }}"
+        availability_template: "{{ not is_state('binary_sensor.nodered_157e61e94caaf05f', ['unavailable', 'unknown']) }}"
+        turn_on:
+          - if: "{{ is_state('binary_sensor.nodered_157e61e94caaf05f', 'off') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_c6d24d5c3f92fa25}
+        turn_off:
+          - if: "{{ is_state('binary_sensor.nodered_157e61e94caaf05f', 'on') }}"
+            then:
+              - action: button.press
+                target: {entity_id: button.nodered_c6d24d5c3f92fa25}
