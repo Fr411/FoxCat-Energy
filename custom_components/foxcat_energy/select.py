@@ -49,10 +49,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             FoxCatTariffStructureSelect(coordinator),
             FoxCatNetworkPolicySelect(coordinator),
             FoxCatPriManualLevelSelect(coordinator),
-            FoxCatDashboardVersionSelect(coordinator),
             *[FoxCatMachineModeSelect(coordinator, machine) for machine in coordinator.controllable_machines],
         ]
     )
+    # Visualisation : entités optionnelles, jamais requises par le moteur (LOI 2).
+    from .visualisation_entities import visualisation_selects
+
+    async_add_entities(visualisation_selects(coordinator))
 
 
 class FoxCatMachineModeSelect(FoxCatEntity, SelectEntity):
@@ -307,61 +310,6 @@ class FoxCatNetworkPolicySelect(FoxCatDescribedSelect, FoxCatEntity, SelectEntit
         if option not in NETWORK_POLICIES:
             return
         await self.coordinator.async_set_setting("network_policy", option)
-
-
-class FoxCatDashboardVersionSelect(FoxCatEntity, SelectEntity):
-    # MÉTHODE : FoxCatDashboardVersionSelect.options — Options
-    @property
-    def options(self) -> list[str]:
-        from .dashboard.dashboard import cached_dashboard_label, cached_dashboard_options
-
-        return [cached_dashboard_label(option) for option in cached_dashboard_options()]
-
-    # MÉTHODE : FoxCatDashboardVersionSelect.__init__ — méthode spéciale __init__
-    def __init__(self, coordinator: FoxCatEnergyCoordinator) -> None:
-        super().__init__(coordinator, "dashboard_version", "Version du dashboard", "mdi:view-dashboard", "diagnostic")
-
-    # MÉTHODE : FoxCatDashboardVersionSelect.current_option — Current option
-    @property
-    def current_option(self) -> str | None:
-        from .dashboard.dashboard import cached_dashboard_label, cached_dashboard_status
-
-        active = cached_dashboard_status().get("active_version")
-        active = cached_dashboard_label(active) if active else active
-        return active if active in self.options else (self.options[0] if self.options else None)
-
-    # MÉTHODE : FoxCatDashboardVersionSelect.async_select_option — traitement asynchrone : select option
-    async def async_select_option(self, option: str) -> None:
-        if option not in self.options:
-            return
-        from .dashboard.dashboard import (
-            CUSTOM_DASHBOARD_OPTION,
-            async_switch_dashboard,
-            dashboard_version_for_label,
-            refresh_dashboard_cache,
-        )
-
-        if option == CUSTOM_DASHBOARD_OPTION:
-            return
-
-        try:
-            await async_switch_dashboard(
-                self.coordinator.hass,
-                self.coordinator.entry,
-                self.coordinator.config,
-                dashboard_version_for_label(option),
-            )
-        except ValueError as err:
-            from homeassistant.components import persistent_notification
-
-            persistent_notification.async_create(
-                self.coordinator.hass,
-                str(err),
-                title="Dashboard FoxCat Energy",
-            )
-            return
-        await self.coordinator.hass.async_add_executor_job(refresh_dashboard_cache, self.coordinator.hass)
-        self.coordinator.async_set_updated_data(self.coordinator._build_data())
 
 
 class FoxCatPriManualLevelSelect(FoxCatEntity, SelectEntity):

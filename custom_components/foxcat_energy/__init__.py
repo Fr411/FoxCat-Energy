@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .device_cleanup import async_remove_obsolete_devices
 from .const import DEFAULT_SETTINGS, DOMAIN, NUMBER_DEFINITIONS, PLATFORMS, SWITCH_DEFINITIONS, TIME_SETTING_KEYS
 from .runtime.coordinator import FoxCatEnergyCoordinator
-from .dashboard.dashboard import async_ensure_dashboards, refresh_dashboard_cache
+from . import visualisation
 from .domain.loads.devices import async_preload_device_templates
 from .runtime.profiles import read_settings_profile, write_settings_profile
 
@@ -113,7 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Lectures de fichiers hors de la boucle d'événements.
     await async_preload_device_templates(hass)
-    await hass.async_add_executor_job(refresh_dashboard_cache, hass)
+    await hass.async_add_executor_job(visualisation.refresh_cache, hass)
 
     coordinator = FoxCatEnergyCoordinator(hass, entry)
     hass.data[DOMAIN][entry.entry_id] = coordinator
@@ -128,13 +128,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Génère le dashboard officiel uniquement s'il n'existe pas encore.
     # Un dashboard déjà personnalisé n'est jamais écrasé au démarrage.
-    try:
-        created_paths = await async_ensure_dashboards(hass, entry, coordinator.config)
-        for dashboard_path in created_paths:
-            _LOGGER.info("Dashboard FoxCat Energy créé depuis le registre: %s", dashboard_path)
-    except (OSError, FileNotFoundError) as err:
-        # Une erreur de dashboard ne doit jamais empêcher l'EMS de démarrer.
-        _LOGGER.warning("Impossible de générer le dashboard FoxCat Energy: %s", err)
+    for dashboard_path in await visualisation.async_ensure(hass, entry, coordinator.config):
+        _LOGGER.info("Dashboard FoxCat Energy créé depuis le registre: %s", dashboard_path)
 
     entry.async_on_unload(
         entry.add_update_listener(_async_reload_entry)

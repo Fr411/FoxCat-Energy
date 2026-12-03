@@ -156,6 +156,8 @@ Sections facultatives :
 
 Déclarez ici le **lave-linge**, le **sèche-linge** et le **lave-vaisselle** (prise de commande, capteur de puissance, plages). Vous pourrez en ajouter d'autres, et régler les cycles, plus tard dans le menu **Équipements → Machines**.
 
+**Durée du cycle (1.7.712).** Saisissez la durée **minimum** du programme (par exemple 60 min pour un sèche-linge). Après au moins 3 cycles mesurés, FoxCat utilise la durée apprise si elle est comprise entre 70 % et 150 % de votre valeur (jamais moins que votre minimum) ; au-delà, il garde votre valeur. Cette durée fixe aussi la fin prévue du cycle protégé. La comparaison est visible dans l'attribut `cycle_duration` de l'état des machines.
+
 ### Tarification dynamique
 
 *(Uniquement pour un contrat dynamique.)* Indiquez les entités de votre fournisseur de prix :
@@ -503,6 +505,8 @@ Les seuils du moteur (tolérances ACK, stabilité, watchdog, paliers PRI, import
 ---
 
 ## 11. Installer les dashboards
+
+> Les dashboards sont facultatifs : FoxCat Energy régule de la même façon sans eux (1.7.712). Si la génération échoue, le moteur démarre quand même et le capteur de version affiche « Non installé ».
 
 ### Dashboards générés par FoxCat
 

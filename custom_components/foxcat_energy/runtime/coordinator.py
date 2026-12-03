@@ -221,6 +221,7 @@ from ..domain.tariff.tariff_model import (
 from ..domain.pricing.price_analyzer import analyze_price_curve
 from ..domain.pricing import price_buffer
 from ..domain.loads.flexible_load_planner import build_flexible_load_plan
+from ..domain.loads.machine_duration import effective_cycle_duration
 from ..domain.pricing.dynamic_planner import boiler_lane, build_dynamic_plan
 from ..domain.pricing.bihoraire_planner import build_bihoraire_plan
 from ..domain.engine.boiler_limits import reconcile_boiler_temperatures
@@ -228,7 +229,7 @@ from ..domain.tariff.price_units import normalize_price
 from ..domain.engine import antilegionella as al_logic
 from ..domain.pricing.boiler_plan import plan_boiler_hc
 from ..trading.vpp import evaluate_trade, evaluate_v2h
-from ..dashboard.dashboard import cached_dashboard_status, refresh_dashboard_cache
+from .. import visualisation
 
 _LOGGER = logging.getLogger(__name__)
 SERIES_SAVE_DELAY_S = 1800
@@ -1434,7 +1435,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if bool(self.settings.get("regulation_active")):
             await self._evaluate_high_load(self.snapshot(), periodic=True)
         await self._async_run_heating(self.snapshot(), "mise à jour périodique")
-        await self.hass.async_add_executor_job(refresh_dashboard_cache, self.hass)
+        await self.hass.async_add_executor_job(visualisation.refresh_cache, self.hass)
         return self._build_data()
 
     # MÉTHODE : FoxCatEnergyCoordinator.async_set_heating_applied — Mémorise le décalage inclus dans les presets
@@ -4048,8 +4049,23 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "cycle_origin": cycle.get("origin", "NONE"),
                 "learning_cycle_active": bool((profile.get("current") or {}).get("active", False)),
                 "learning_cycles_collected": int(profile.get("total_cycles", 0)),
+                # Durée saisie (minimum théorique) comparée à la durée apprise : lecture seule.
+                "cycle_duration": effective_cycle_duration(
+                    machine.cycle_duration_minutes,
+                    profile.get("average_duration_s_10"),
+                    profile.get("retained_cycles"),
+                ).as_dict(),
             })
         return result
+
+    # MÉTHODE : FoxCatEnergyCoordinator._effective_cycle_minutes — durée saisie comparée à la durée apprise
+    def _effective_cycle_minutes(self, machine: Any) -> float:
+        """Fin prévue d'un cycle protégé : max(apprise, saisie) si cohérente, sinon la durée saisie."""
+        try:
+            learned_s, retained = self.machine_learning.duration_stats(machine.machine_id)
+            return effective_cycle_duration(machine.cycle_duration_minutes, learned_s, retained).minutes
+        except Exception:  # noqa: BLE001 - l'apprentissage ne doit jamais empêcher la protection d'un cycle
+            return float(machine.cycle_duration_minutes)
 
     # MÉTHODE : FoxCatEnergyCoordinator._refresh_machine_cycles — Refresh machine cycles
     def _refresh_machine_cycles(self) -> None:
@@ -4061,7 +4077,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 machine.machine_id, power, now,
                 start_w=machine.cycle_start_w,
                 start_confirm_s=machine.cycle_start_confirm_s,
-                duration_minutes=machine.cycle_duration_minutes,
+                duration_minutes=self._effective_cycle_minutes(machine),
                 margin_minutes=machine.cycle_margin_minutes,
                 end_w=machine.cycle_end_w,
                 end_confirm_minutes=machine.cycle_end_confirm_minutes,
@@ -4222,7 +4238,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = dt_util.now()
         self.machine_cycle_manager.force_start(
             machine.machine_id, now,
-            duration_minutes=machine.cycle_duration_minutes,
+            duration_minutes=self._effective_cycle_minutes(machine),
             margin_minutes=machine.cycle_margin_minutes,
             origin="USER_BUTTON",
         )
@@ -5739,7 +5755,7 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
             "settings": dict(self.settings),
             "versions": {
                 "engine": VERSION,
-                "dashboard": cached_dashboard_status().get("active_version") or "Non installé",
+                "dashboard": visualisation.active_version(),
             },
             "migration": {"model_version": self.settings.get("configuration_model_version"), "notes": getattr(self, "_migration_notes", [])},
             "core": dict(self.core_state),
