@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.711** |
+| Version de l'intégration | **1.7.712** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -270,6 +270,7 @@ Le **PRI** réduit la puissance de l'onduleur par quatre relais **RRCR** (L1 à 
 - **Planificateur dynamique** (tarif dynamique) : place chaque cycle sur les créneaux les moins chers avant l'échéance, avec des bandes de prix par rang (négatif, très bas, bas, normal, élevé, pic), le surplus solaire, la puissance parallèle limitée et un plan stable (réglage « stabilité du plan »). Les machines interruptibles prennent les N créneaux les moins chers.
 - **Planificateur bi-horaire** (tarif HP/HC) : même moteur sur une courbe HP/HC de 36 h ; un cycle qui déborde sur les HP paie ses minutes HP, donc il attend les HC suivantes ; pas de report si HP et HC sont presque au même prix.
 - Les deux planificateurs sont en **observation** par défaut (capteurs « Planificateur dynamique » et « Planificateur bi-horaire ») ; leur interrupteur « … pilote les machines » leur confie l'autorisation de démarrage. Un cycle protégé continue toujours, l'écrêtage bloque les nouveaux départs, le mode Manuel donne une recommandation seule. **Synchronisation avec les prises** : dès que « départ autorisé », « plage ouverte » ou « gestion de la machine » change, FoxCat relance la réconciliation des prises (au plus une fois par minute, jamais en mode Manuel ; pas de scrutation, une prise allumée à la main n'est pas coupée sans changement du plan). Chaque machine du plan expose `socket_state`, `socket_expected` et `socket_sync` (`OK`, `ECART`, `INDISPONIBLE`, `HORS_PILOTE`, `NON_GERE`) ; ces attributs ne sont pas encore affichés dans les vues. Le boiler garde sa logique propre. Détail : [`docs/algorithmes/07_machines_planificateur.md`](docs/algorithmes/07_machines_planificateur.md).
+- **Durée de cycle (1.7.712)** : la durée saisie est le **minimum théorique** ; la durée apprise sur les 10 derniers cycles (3 au moins) est la réalité mesurée. Cohérente (70 % à 150 % de la saisie) : `max(apprise, saisie)` ; sinon la saisie est conservée et l'apprentissage signalé incohérent. Règle utilisée par le planificateur dynamique et par la fin prévue d'un cycle protégé (`domain/loads/machine_duration.py`).
 - **Phase du réseau** par machine (L1, L2, L3) pour le calcul de charge.
 - Une machine peut être marquée **délestable**.
 
@@ -380,12 +381,15 @@ Le dépôt est en développement actif. Tests et simulations ne remplacent pas u
 
 ## 18. Dépôt, tests et licence
 
+**Deux lois pour tout contributeur et toute IA** ([`CLAUDE-IA.md`](CLAUDE-IA.md)) : (1) *non-régression* : ce qui est testé et fonctionne n'est jamais supprimé, ni par remplacement ni par omission ; (2) *moteur et visualisation séparés* : FoxCat Energy est pleinement opérationnel sans dashboard ; `visualisation.py` est le seul pont, protégé, et `tests/test_moteur_sans_dashboard.py` le vérifie.
+
 ```text
 custom_components/foxcat_energy/   intégration (domain/, runtime/, trading/, dashboard/…)
 tests/                             tests unitaires
 docs/                              plans, cartes, automatisations, archives par version
 docs/algorithmes/                  audit des algorithmes, page par domaine, et rapport d'anomalies
 trash/                             fichiers obsolètes mis de côté (voir trash/LISEZMOI.md)
+CLAUDE-IA.md                       règles pour toute IA : loi de non-régression, séparation moteur / visualisation
 MANUEL.md                          configuration pas à pas
 CHANGELOG.md                       détail des changements
 JOURNAL_VERSIONS.md                une ligne par version

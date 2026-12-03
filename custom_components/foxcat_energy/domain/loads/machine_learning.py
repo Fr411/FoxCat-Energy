@@ -382,6 +382,15 @@ class MachineLearningRecorder:
         self._shape_cache[machine_id] = (key, result, len(shapes))
         return result, len(shapes)
 
+    # MÉTHODE : MachineLearningRecorder.duration_stats — durée moyenne apprise (léger, sans copie profonde)
+    def duration_stats(self, machine_id: str) -> tuple[float | None, int]:
+        """Durée moyenne (s) des 10 derniers cycles et nombre de cycles retenus."""
+        cycles = self._machines.get(machine_id, {}).get("cycles", [])
+        if not isinstance(cycles, list):
+            return None, 0
+        durations = [float(c.get("duration_s", 0.0)) for c in cycles[-10:] if float(c.get("duration_s", 0.0)) > 0]
+        return ((sum(durations) / len(durations)) if durations else None), len(cycles)
+
     # MÉTHODE : MachineLearningRecorder.view — View
     def view(self) -> dict[str, Any]:
         result: dict[str, Any] = {}

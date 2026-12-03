@@ -109,6 +109,18 @@ Sécurité (≥ 68 °C) → `SAFETY_OVERRIDE` ; override utilisateur → `USER_C
 
 > Cette sortie « boiler » est **informative** : la décision réelle du boiler vient de `evaluate_dynamic_boiler_v2` (voir 02).
 
+## 4.3 Durée effective d'un cycle (1.7.712, `domain/loads/machine_duration.py`)
+
+La durée saisie est le **minimum théorique**, la durée apprise (10 cycles, ≥ 3) la réalité mesurée.
+
+| Situation | Durée retenue |
+|---|---|
+| pas d'apprentissage, < 3 cycles | durée saisie (`DUREE_CONFIGUREE`, comme avant) |
+| apprise entre 70 % et 150 % de la saisie | `max(apprise, saisie)` (`APPRENTISSAGE_10_CYCLES`) |
+| apprise hors de cette plage | durée saisie, signalée `APPRENTISSAGE_INCOHERENT` ; la puissance se calcule avec l'énergie rapportée à la durée mesurée |
+
+Utilisée par `_profile` du planificateur dynamique et par `expected_end_at` d'un cycle protégé (`_effective_cycle_minutes`). Non modifiés : `dynamic_scheduler.py`, `flexible_load_planner.py`, `recommend_flexible_load`. Tests : `tests/test_duree_cycle_apprise.py`.
+
 ## 5. Apprentissage passif (`MachineLearningRecorder`)
 
 Observe à chaque trame réseau et à chaque télémétrie machine, **sans jamais influencer** l'EMS, le PRI ni les cycles.

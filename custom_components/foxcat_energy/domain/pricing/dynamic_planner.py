@@ -23,6 +23,7 @@ from typing import Any, Callable
 from ...const import DEFAULT_SETTINGS
 from ..engine.models import EnergySnapshot, SolarForecast
 from ..loads.machines import MachineDefinition
+from ..loads.machine_duration import SOURCE_INCOHERENT, SOURCE_CONFIGURED, effective_cycle_duration
 from .dynamic_scheduler import ScheduleWindow, _machine_windows, _parse_forecast_window
 from .economic_optimizer import PricePoint
 
@@ -176,16 +177,15 @@ def _learned_shape(machine: MachineDefinition, learning: dict[str, Any]) -> list
 def _profile(machine: MachineDefinition, learning: dict[str, Any]) -> tuple[float, float, str]:
     """Durée (h), puissance moyenne (W) et origine : apprentissage sur 10 cycles, sinon réglages."""
     stats = _learned_stats(machine, learning)
-    duration_s = stats.get("average_duration_s_10")
     energy_wh = stats.get("average_energy_wh_10")
-    if isinstance(duration_s, (int, float)) and duration_s > 0:
-        duration_h = max(float(duration_s) / 3600.0, 0.25)
-        source = "APPRENTISSAGE_10_CYCLES"
-    else:
-        duration_h = max(float(machine.cycle_duration_minutes) / 60.0, 0.25)
-        source = "DUREE_CONFIGUREE"
+    # Durée saisie = minimum théorique ; durée apprise = réalité mesurée (voir machine_duration).
+    effective = effective_cycle_duration(machine.cycle_duration_minutes, stats.get("average_duration_s_10"))
+    duration_h = max(effective.minutes / 60.0, 0.25)
+    source = effective.source if effective.source != SOURCE_INCOHERENT else SOURCE_CONFIGURED
     if isinstance(energy_wh, (int, float)) and energy_wh > 0:
-        return duration_h, float(energy_wh) / duration_h, source
+        # Apprentissage incohérent : l'énergie mesurée se rapporte à la durée mesurée, pas à la durée saisie.
+        basis_h = effective.learned_minutes / 60.0 if effective.source == SOURCE_INCOHERENT else duration_h
+        return duration_h, float(energy_wh) / max(basis_h, 0.25), source
     return duration_h, max(float(machine.nominal_power_w), 1.0), source
 
 
