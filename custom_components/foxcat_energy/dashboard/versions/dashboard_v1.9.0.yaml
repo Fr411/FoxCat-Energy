@@ -7803,12 +7803,64 @@ views:
           - color: '#e8f1fb'
           - box-shadow: none
           grid:
-          - grid-template-areas: '"c"'
-          - grid-template-columns: 1fr
+          - grid-template-areas: '"c t"'
+          - grid-template-columns: 1fr auto
+          - align-items: center
           custom_fields:
             c:
             - width: 100%
+            t:
+            - justify-self: end
         custom_fields:
+          t:
+            do_not_eval: true
+            card:
+              type: horizontal-stack
+              cards:
+              - type: custom:button-card
+                name: ▮ Barres
+                show_icon: false
+                triggers_update: all
+                tap_action:
+                  action: javascript
+                  javascript: '[[[ window.__fcPPmode = ''bar''; ]]]'
+                hold_action:
+                  action: none
+                styles:
+                  card:
+                  - padding: 6px 12px
+                  - border-radius: 10px
+                  - box-shadow: none
+                  - border: none
+                  - background: '[[[ return ((window.__fcPPmode === ''roue'') === false) ? ''rgba(56,189,248,.28)'' : ''rgba(255,255,255,.05)''; ]]]'
+                  name:
+                  - font-size: 11px
+                  - font-weight: '800'
+                  - letter-spacing: .08em
+                  - text-transform: uppercase
+                  - color: '[[[ return ((window.__fcPPmode === ''roue'') === false) ? ''#fff'' : ''rgba(148,163,184,.85)''; ]]]'
+              - type: custom:button-card
+                name: ◔ Roue
+                show_icon: false
+                triggers_update: all
+                tap_action:
+                  action: javascript
+                  javascript: '[[[ window.__fcPPmode = ''roue''; ]]]'
+                hold_action:
+                  action: none
+                styles:
+                  card:
+                  - padding: 6px 12px
+                  - border-radius: 10px
+                  - box-shadow: none
+                  - border: none
+                  - background: '[[[ return ((window.__fcPPmode === ''roue'') === true) ? ''rgba(56,189,248,.28)'' : ''rgba(255,255,255,.05)''; ]]]'
+                  name:
+                  - font-size: 11px
+                  - font-weight: '800'
+                  - letter-spacing: .08em
+                  - text-transform: uppercase
+                  - color: '[[[ return ((window.__fcPPmode === ''roue'') === true) ? ''#fff'' : ''rgba(148,163,184,.85)''; ]]]'
           c: <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;text-align:left"><div style="font-size:15px;font-weight:800;letter-spacing:.04em">⚡ POWER PROFILE</div><div style="font-size:11px;color:rgba(148,163,184,.8);margin-top:2px">Puissance maison · solaire · réseau, aujourd’hui</div></div>
       - type: custom:apexcharts-card
         graph_span: 24h
@@ -7893,21 +7945,7 @@ views:
         show_name: false
         show_icon: false
         show_state: false
-        triggers_update:
-        - '[[foxcat:accounting.appliance.boiler.hp_today]]'
-        - '[[foxcat:accounting.appliance.boiler.hc_today]]'
-        - '[[foxcat:accounting.appliance.washer.hp_today]]'
-        - '[[foxcat:accounting.appliance.washer.hc_today]]'
-        - '[[foxcat:accounting.appliance.dryer.hp_today]]'
-        - '[[foxcat:accounting.appliance.dryer.hc_today]]'
-        - '[[foxcat:accounting.appliance.dishwasher.hp_today]]'
-        - '[[foxcat:accounting.appliance.dishwasher.hc_today]]'
-        - sensor.foxcat_energy_energie_toshiba_etage_consommation_hp_aujourdhui
-        - sensor.foxcat_energy_energie_toshiba_etage_consommation_hc_aujourdhui
-        - sensor.foxcat_energy_energie_toshiba_rez_consommation_hp_aujourdhui
-        - sensor.foxcat_energy_energie_toshiba_rez_consommation_hc_aujourdhui
-        - sensor.foxcat_energy_energie_chauffage_sdb_consommation_hp_aujourdhui
-        - sensor.foxcat_energy_energie_chauffage_sdb_consommation_hc_aujourdhui
+        triggers_update: all
         tap_action:
           action: none
         hold_action:
@@ -8004,7 +8042,6 @@ views:
               <div class="pp" data-m="${mode}">
                 <div class="hd">
                   <div><div class="ttl">Utilisation des appareils · aujourd’hui</div><div class="sub">Heures pleines (HP) et heures creuses (HC) · appareils suivis par FoxCat</div></div>
-                  <div class="tabs"><span data-t="bar" onclick="event.stopPropagation();const p=this.closest('.pp');p.dataset.m='bar';window.__fcPPmode='bar'">▮ Barres</span><span data-t="roue" onclick="event.stopPropagation();const p=this.closest('.pp');p.dataset.m='roue';window.__fcPPmode='roue'">◔ Roue</span></div>
                 </div>
                 <div class="tot">
                   <div>Total appareils<b>${f(T)}</b></div>
