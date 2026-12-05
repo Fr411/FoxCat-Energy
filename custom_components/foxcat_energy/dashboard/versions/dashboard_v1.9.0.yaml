@@ -7783,6 +7783,281 @@ views:
         subtitle: Lave-linge · Sèche-linge · Lave-vaisselle · Chauffage
         icon: mdi:washing-machine
         color: '#c4b5fd'
+    - type: vertical-stack
+      cards:
+      - type: custom:button-card
+        show_name: false
+        show_icon: false
+        show_state: false
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        styles:
+          card:
+          - padding: 14px 18px 4px
+          - border-radius: 18px 18px 0 0
+          - border: 1px solid rgba(90,150,220,.18)
+          - border-bottom: none
+          - background: linear-gradient(160deg,#0d1a2c,#08111e)
+          - color: '#e8f1fb'
+          - box-shadow: none
+          grid:
+          - grid-template-areas: '"c t"'
+          - grid-template-columns: 1fr auto
+          - align-items: center
+          custom_fields:
+            c:
+            - width: 100%
+            t:
+            - justify-self: end
+        custom_fields:
+          t:
+            do_not_eval: true
+            card:
+              type: horizontal-stack
+              cards:
+              - type: custom:button-card
+                name: ▮ Barres
+                show_icon: false
+                triggers_update: all
+                tap_action:
+                  action: javascript
+                  javascript: '[[[ window.__fcPPmode = ''bar''; ]]]'
+                hold_action:
+                  action: none
+                styles:
+                  card:
+                  - padding: 6px 12px
+                  - border-radius: 10px
+                  - box-shadow: none
+                  - border: none
+                  - background: '[[[ return ((window.__fcPPmode === ''roue'') === false) ? ''rgba(56,189,248,.28)'' : ''rgba(255,255,255,.05)''; ]]]'
+                  name:
+                  - font-size: 11px
+                  - font-weight: '800'
+                  - letter-spacing: .08em
+                  - text-transform: uppercase
+                  - color: '[[[ return ((window.__fcPPmode === ''roue'') === false) ? ''#fff'' : ''rgba(148,163,184,.85)''; ]]]'
+              - type: custom:button-card
+                name: ◔ Roue
+                show_icon: false
+                triggers_update: all
+                tap_action:
+                  action: javascript
+                  javascript: '[[[ window.__fcPPmode = ''roue''; ]]]'
+                hold_action:
+                  action: none
+                styles:
+                  card:
+                  - padding: 6px 12px
+                  - border-radius: 10px
+                  - box-shadow: none
+                  - border: none
+                  - background: '[[[ return ((window.__fcPPmode === ''roue'') === true) ? ''rgba(56,189,248,.28)'' : ''rgba(255,255,255,.05)''; ]]]'
+                  name:
+                  - font-size: 11px
+                  - font-weight: '800'
+                  - letter-spacing: .08em
+                  - text-transform: uppercase
+                  - color: '[[[ return ((window.__fcPPmode === ''roue'') === true) ? ''#fff'' : ''rgba(148,163,184,.85)''; ]]]'
+          c: <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;text-align:left"><div style="font-size:15px;font-weight:800;letter-spacing:.04em">⚡ POWER PROFILE</div><div style="font-size:11px;color:rgba(148,163,184,.8);margin-top:2px">Puissance maison · solaire · réseau, aujourd’hui</div></div>
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        span:
+          start: day
+        update_interval: 5min
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 230
+            background: transparent
+            toolbar:
+              show: false
+          theme:
+            mode: dark
+          legend:
+            position: top
+            labels:
+              colors: '#9bb3cc'
+          grid:
+            borderColor: rgba(255,255,255,.08)
+            strokeDashArray: 3
+          stroke:
+            width: 2
+            curve: smooth
+          fill:
+            type:
+            - gradient
+            - solid
+            - solid
+            - solid
+            gradient:
+              shade: dark
+              type: vertical
+              shadeIntensity: 0.5
+              opacityFrom: 0.4
+              opacityTo: 0.05
+              stops:
+              - 0
+              - 100
+          xaxis:
+            labels:
+              datetimeUTC: false
+            tooltip:
+              enabled: false
+          yaxis:
+          - decimals: 1
+            labels:
+              formatter: |
+                EVAL:function(value) {
+                  return value.toFixed(1) + " kW";
+                }
+        all_series_config:
+          unit: kW
+          float_precision: 2
+          transform: return x/1000;
+          group_by:
+            func: avg
+            duration: 5min
+        series:
+        - entity: '[[foxcat:energy.pv_power]]'
+          name: Solaire
+          type: area
+          color: '#ffb020'
+        - entity: '[[foxcat:energy.house_power]]'
+          name: Maison
+          type: line
+          color: '#38bdf8'
+        - entity: '[[foxcat:energy.grid_import]]'
+          name: Prélèvement réseau
+          type: line
+          color: '#f87171'
+        - entity: '[[foxcat:energy.grid_export]]'
+          name: Réinjection réseau
+          type: line
+          color: '#34d399'
+        card_mod:
+          style: |
+            ha-card{background:linear-gradient(160deg,#0d1a2c,#08111e)!important;border:1px solid rgba(90,150,220,.18)!important;border-top:none!important;border-bottom:none!important;border-radius:0!important;box-shadow:none!important}
+      - type: custom:button-card
+        show_name: false
+        show_icon: false
+        show_state: false
+        triggers_update: all
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        styles:
+          card:
+          - padding: 6px 18px 16px
+          - border-radius: 0 0 18px 18px
+          - border: 1px solid rgba(90,150,220,.18)
+          - border-top: none
+          - background: linear-gradient(160deg,#0d1a2c,#08111e)
+          - color: '#e8f1fb'
+          - box-shadow: none
+          grid:
+          - grid-template-areas: '"c"'
+          - grid-template-columns: 1fr
+          custom_fields:
+            c:
+            - width: 100%
+        custom_fields:
+          c: |-
+            [[[
+              const D = [
+                {n:'Boiler', c:'#fb923c', hp:'[[foxcat:accounting.appliance.boiler.hp_today]]', hc:'[[foxcat:accounting.appliance.boiler.hc_today]]'},
+                {n:'Lave-linge', c:'#60a5fa', hp:'[[foxcat:accounting.appliance.washer.hp_today]]', hc:'[[foxcat:accounting.appliance.washer.hc_today]]'},
+                {n:'Sèche-linge', c:'#c4b5fd', hp:'[[foxcat:accounting.appliance.dryer.hp_today]]', hc:'[[foxcat:accounting.appliance.dryer.hc_today]]'},
+                {n:'Lave-vaisselle', c:'#34d399', hp:'[[foxcat:accounting.appliance.dishwasher.hp_today]]', hc:'[[foxcat:accounting.appliance.dishwasher.hc_today]]'},
+                {n:'Toshiba Étage', c:'#f472b6', opt:true, hp:'sensor.foxcat_energy_energie_toshiba_etage_consommation_hp_aujourdhui', hc:'sensor.foxcat_energy_energie_toshiba_etage_consommation_hc_aujourdhui'},
+                {n:'Toshiba Rez', c:'#fbbf24', opt:true, hp:'sensor.foxcat_energy_energie_toshiba_rez_consommation_hp_aujourdhui', hc:'sensor.foxcat_energy_energie_toshiba_rez_consommation_hc_aujourdhui'},
+                {n:'Chauffage SDB', c:'#2dd4bf', opt:true, hp:'sensor.foxcat_energy_energie_chauffage_sdb_consommation_hp_aujourdhui', hc:'sensor.foxcat_energy_energie_chauffage_sdb_consommation_hc_aujourdhui'}
+              ];
+              const num = (id) => { const v = parseFloat(states[id]?.state); return isFinite(v) ? v : 0; };
+              const rows = D.filter(d => !d.opt || states[d.hp] || states[d.hc]).map(d => { const hp = num(d.hp), hc = num(d.hc); return {...d, hpv: hp, hcv: hc, t: hp + hc}; });
+              const HP = '#f43f5e', HC = '#22d3ee';
+              const tHP = rows.reduce((s, r) => s + r.hpv, 0);
+              const tHC = rows.reduce((s, r) => s + r.hcv, 0);
+              const T = tHP + tHC;
+              const f = (v) => v.toFixed(v >= 10 ? 1 : 2).replace('.', ',') + ' kWh';
+              const pc = (v, t) => t > 0 ? Math.round(v / t * 100) : 0;
+              const mode = window.__fcPPmode === 'roue' ? 'roue' : 'bar';
+              const maxT = Math.max(...rows.map(r => r.t), 0.001);
+              const ring = (items, total, w) => {
+                let off = 0;
+                const track = `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="${w}"/>`;
+                return track + items.map(i => {
+                  const p = total > 0 ? i.v / total * 100 : 0;
+                  const s = p > 0 ? `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${i.c}" stroke-width="${w}" stroke-dasharray="${p.toFixed(2)} ${(100 - p).toFixed(2)}" stroke-dashoffset="${(25 - off).toFixed(2)}"/>` : '';
+                  off += p;
+                  return s;
+                }).join('');
+              };
+              const legend = (items, total) => items.map(i => `<div class="lg"><span class="dot" style="background:${i.c}"></span><span class="ln">${i.n}</span><span class="lv">${f(i.v)} · ${pc(i.v, total)}%</span></div>`).join('');
+              const devItems = rows.map(r => ({n: r.n, c: r.c, v: r.t}));
+              const hphcItems = [{n: 'Heures pleines', c: HP, v: tHP}, {n: 'Heures creuses', c: HC, v: tHC}];
+              const bars = rows.map(r => `
+                <div class="br">
+                  <div class="bn"><span class="dot" style="background:${r.c}"></span>${r.n}</div>
+                  <div class="bt"><div class="bs" style="width:${(r.hpv / maxT * 100).toFixed(1)}%;background:${HP}"></div><div class="bs" style="width:${(r.hcv / maxT * 100).toFixed(1)}%;background:${HC}"></div></div>
+                  <div class="bv"><b>${f(r.t)}</b><small>HP ${f(r.hpv)} · HC ${f(r.hcv)}</small></div>
+                </div>`).join('');
+              const empty = T <= 0 ? '<div class="em">Aucune consommation d’appareil enregistrée aujourd’hui.</div>' : '';
+              return `
+              <style>
+                .pp{width:100%;box-sizing:border-box;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8f1fb;text-align:left}
+                .pp input{display:none}
+                .pp .vb,.pp .vr{display:none}
+                .pp[data-m=bar] .vb,.pp[data-m=roue] .vr{display:block}
+                .pp .tabs{display:flex;gap:6px}
+                .pp .tabs span{cursor:pointer;user-select:none;padding:6px 12px;border-radius:10px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(148,163,184,.8);background:rgba(255,255,255,.04)}
+                .pp[data-m=bar] .tabs [data-t=bar],.pp[data-m=roue] .tabs [data-t=roue]{color:#fff;background:rgba(56,189,248,.22);box-shadow:inset 0 0 0 1px rgba(56,189,248,.5)}
+                .pp .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+                .pp .ttl{font-size:15px;font-weight:800;letter-spacing:.04em}
+                .pp .sub{font-size:11px;color:rgba(148,163,184,.8);margin-top:2px}
+                .pp .tot{display:flex;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+                .pp .tot div{font-size:11px;color:rgba(148,163,184,.85)}
+                .pp .tot b{display:block;font-size:18px;color:#fff}
+                .pp .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;flex:none}
+                .pp .br{display:grid;grid-template-columns:130px 1fr 150px;gap:10px;align-items:center;margin:9px 0}
+                .pp .bn{font-size:12.5px;font-weight:700;display:flex;align-items:center}
+                .pp .bt{display:flex;height:14px;border-radius:7px;background:rgba(255,255,255,.06);overflow:hidden}
+                .pp .bs{height:100%;transition:width .5s}
+                .pp .bv{font-size:12.5px;text-align:right}
+                .pp .bv small{display:block;font-size:10.5px;color:rgba(148,163,184,.8)}
+                .pp .rings{display:flex;gap:26px;flex-wrap:wrap;justify-content:space-around}
+                .pp .rg{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+                .pp .rg svg{width:150px;height:150px}
+                .pp .rt{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(148,163,184,.85);margin-bottom:6px}
+                .pp .lg{display:flex;align-items:center;font-size:12px;margin:5px 0;gap:0}
+                .pp .ln{font-weight:700;margin-right:10px}
+                .pp .lv{color:rgba(148,163,184,.9);margin-left:auto;padding-left:10px}
+                .pp .em{font-size:12px;color:rgba(148,163,184,.8);margin-top:10px}
+                .pp .key{display:flex;gap:16px;margin-top:10px;font-size:11px;color:rgba(148,163,184,.9)}
+              </style>
+              <div class="pp" data-m="${mode}">
+                <div class="hd">
+                  <div><div class="ttl">Utilisation des appareils · aujourd’hui</div><div class="sub">Heures pleines (HP) et heures creuses (HC) · appareils suivis par FoxCat</div></div>
+                </div>
+                <div class="tot">
+                  <div>Total appareils<b>${f(T)}</b></div>
+                  <div><span class="dot" style="background:${HP}"></span>Heures pleines<b>${f(tHP)} · ${pc(tHP, T)}%</b></div>
+                  <div><span class="dot" style="background:${HC}"></span>Heures creuses<b>${f(tHC)} · ${pc(tHC, T)}%</b></div>
+                </div>
+                <div class="vb">${bars}<div class="key"><span><span class="dot" style="background:${HP}"></span>HP</span><span><span class="dot" style="background:${HC}"></span>HC</span></div></div>
+                <div class="vr"><div class="rings">
+                  <div class="rg"><svg viewBox="0 0 42 42">${ring(devItems, T, 5)}<text x="21" y="20.5" text-anchor="middle" fill="#fff" font-size="5.2" font-weight="800">${T.toFixed(1).replace('.', ',')}</text><text x="21" y="26" text-anchor="middle" fill="#94a3b8" font-size="2.8">kWh</text></svg>
+                    <div><div class="rt">Par appareil</div>${legend(devItems, T)}</div></div>
+                  <div class="rg"><svg viewBox="0 0 42 42">${ring(hphcItems, T, 5)}<text x="21" y="20.5" text-anchor="middle" fill="#fff" font-size="5.2" font-weight="800">${pc(tHP, T)}%</text><text x="21" y="26" text-anchor="middle" fill="#94a3b8" font-size="2.8">en HP</text></svg>
+                    <div><div class="rt">HP / HC</div>${legend(hphcItems, T)}</div></div>
+                </div></div>
+                ${empty}
+              </div>`;
+            ]]]
     - type: custom:button-card
       template: fc_panel
       custom_fields:
