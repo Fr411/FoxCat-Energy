@@ -1,4 +1,8 @@
-# Changelog — FoxCat Energy V1.7.712
+# Changelog — FoxCat Energy V1.7.713
+
+## V1.7.713
+
+- **Onglet Machines (dashboards tablette et mobile 1.9.0) : carte « Power Profile ».** Ajout (rien n'est retiré) en haut de l'onglet : (1) courbes de la journée de la puissance **solaire**, **maison**, **prélèvement** et **réinjection** réseau (`apexcharts-card`, entités `energy.*` du moteur) ; (2) **utilisation détaillée des appareils** (boiler, lave-linge, sèche-linge, lave-vaisselle) en **heures pleines / heures creuses**, affichable en **barres** (HP et HC empilées par appareil) ou en **roue** (répartition par appareil + part HP/HC), avec totaux et pourcentages. La bascule barres/roue est mémorisée tant que la page reste ouverte. La carte ne fait que lire les capteurs existants `appareil_<id>_hp_jour` / `appareil_<id>_hc_jour` : aucun calcul ni entité ajoutés au moteur (Loi 2). Sans donnée, elle affiche « Aucune consommation d'appareil enregistrée aujourd'hui ». Test : `tests/test_power_profile_dashboard.py` ; `tests/test_configuration.py` connaît désormais les rôles `accounting.appliance.*` générés par boucle. **Vérifié** : rendu des deux modes dans Chromium avec des données de test ; suite complète 570 passés, 120 ignorés (référence : 566 passés, 120 ignorés). **Non vérifié** : affichage dans Home Assistant avec les vraies entités ; seules les valeurs du **jour** sont disponibles (pas d'historique HP/HC par appareil). Régénérez le dashboard pour la voir.
 
 ## V1.7.712
 
