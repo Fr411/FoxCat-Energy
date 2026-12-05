@@ -5946,6 +5946,12 @@ views:
       - '[[foxcat:accounting.appliance.dryer.hc_today]]'
       - '[[foxcat:accounting.appliance.dishwasher.hp_today]]'
       - '[[foxcat:accounting.appliance.dishwasher.hc_today]]'
+      - sensor.foxcat_energy_energie_toshiba_etage_consommation_hp_aujourdhui
+      - sensor.foxcat_energy_energie_toshiba_etage_consommation_hc_aujourdhui
+      - sensor.foxcat_energy_energie_toshiba_rez_consommation_hp_aujourdhui
+      - sensor.foxcat_energy_energie_toshiba_rez_consommation_hc_aujourdhui
+      - sensor.foxcat_energy_energie_chauffage_sdb_consommation_hp_aujourdhui
+      - sensor.foxcat_energy_energie_chauffage_sdb_consommation_hc_aujourdhui
       tap_action:
         action: none
       hold_action:
@@ -5966,10 +5972,13 @@ views:
               {n:'Boiler', c:'#fb923c', hp:'[[foxcat:accounting.appliance.boiler.hp_today]]', hc:'[[foxcat:accounting.appliance.boiler.hc_today]]'},
               {n:'Lave-linge', c:'#60a5fa', hp:'[[foxcat:accounting.appliance.washer.hp_today]]', hc:'[[foxcat:accounting.appliance.washer.hc_today]]'},
               {n:'Sèche-linge', c:'#c4b5fd', hp:'[[foxcat:accounting.appliance.dryer.hp_today]]', hc:'[[foxcat:accounting.appliance.dryer.hc_today]]'},
-              {n:'Lave-vaisselle', c:'#34d399', hp:'[[foxcat:accounting.appliance.dishwasher.hp_today]]', hc:'[[foxcat:accounting.appliance.dishwasher.hc_today]]'}
+              {n:'Lave-vaisselle', c:'#34d399', hp:'[[foxcat:accounting.appliance.dishwasher.hp_today]]', hc:'[[foxcat:accounting.appliance.dishwasher.hc_today]]'},
+              {n:'Toshiba Étage', c:'#f472b6', opt:true, hp:'sensor.foxcat_energy_energie_toshiba_etage_consommation_hp_aujourdhui', hc:'sensor.foxcat_energy_energie_toshiba_etage_consommation_hc_aujourdhui'},
+              {n:'Toshiba Rez', c:'#fbbf24', opt:true, hp:'sensor.foxcat_energy_energie_toshiba_rez_consommation_hp_aujourdhui', hc:'sensor.foxcat_energy_energie_toshiba_rez_consommation_hc_aujourdhui'},
+              {n:'Chauffage SDB', c:'#2dd4bf', opt:true, hp:'sensor.foxcat_energy_energie_chauffage_sdb_consommation_hp_aujourdhui', hc:'sensor.foxcat_energy_energie_chauffage_sdb_consommation_hc_aujourdhui'}
             ];
             const num = (id) => { const v = parseFloat(states[id]?.state); return isFinite(v) ? v : 0; };
-            const rows = D.map(d => { const hp = num(d.hp), hc = num(d.hc); return {...d, hpv: hp, hcv: hc, t: hp + hc}; });
+            const rows = D.filter(d => !d.opt || states[d.hp] || states[d.hc]).map(d => { const hp = num(d.hp), hc = num(d.hc); return {...d, hpv: hp, hcv: hc, t: hp + hc}; });
             const HP = '#f43f5e', HC = '#22d3ee';
             const tHP = rows.reduce((s, r) => s + r.hpv, 0);
             const tHC = rows.reduce((s, r) => s + r.hcv, 0);
@@ -6034,7 +6043,7 @@ views:
               <input type="radio" name="ppm" id="ppb" value="bar" ${mode === 'bar' ? 'checked' : ''} onchange="window.__fcPPmode='bar'">
               <input type="radio" name="ppm" id="ppr" value="roue" ${mode === 'roue' ? 'checked' : ''} onchange="window.__fcPPmode='roue'">
               <div class="hd">
-                <div><div class="ttl">Utilisation des appareils · aujourd’hui</div><div class="sub">Heures pleines (HP) et heures creuses (HC)</div></div>
+                <div><div class="ttl">Utilisation des appareils · aujourd’hui</div><div class="sub">Heures pleines (HP) et heures creuses (HC) · appareils suivis par FoxCat</div></div>
                 <div class="tabs"><label for="ppb">▮ Barres</label><label for="ppr">◔ Roue</label></div>
               </div>
               <div class="tot">
