@@ -49,6 +49,9 @@ def machine_socket_action(
     allowed: bool,
     tariff_ok: bool,
     stopped: bool = False,
+    always_on: bool = False,
+    pending: bool = False,
+    released: bool = False,
 ) -> str | None:
     """Retourne ``turn_on``, ``turn_off`` ou ``None`` (ne rien envoyer).
 
@@ -56,20 +59,40 @@ def machine_socket_action(
 
     Gestion automatique coupée : FoxCat rend la main et n'envoie rien, sauf pour
     couper une machine délestable pendant une urgence du disjoncteur (sécurité).
+
+    Prise toujours alimentée (``always_on``, démarrage différé) : sans attente en cours, la prise reste
+    allumée en permanence ; en attente (``pending``, démarrage hors heure détecté ou programme armé), elle reste
+    coupée jusqu'à la libération (``released``), qui la rallume. Les trois paramètres à leur défaut redonnent
+    exactement le comportement antérieur.
     """
     if stopped:
         return None if cycle_active else SOCKET_OFF
     if not management and not high_load_block:
         return None
-    should_on = cycle_active or keep_running or backup_on or (
-        management and allowed and tariff_ok and not high_load_block
-    )
+    if pending:
+        should_on = cycle_active or keep_running or backup_on or (released and not high_load_block)
+    elif always_on and management and not high_load_block:
+        should_on = True
+    else:
+        should_on = cycle_active or keep_running or backup_on or (
+            management and allowed and tariff_ok and not high_load_block
+        )
     return SOCKET_ON if should_on else SOCKET_OFF
 
 
-def socket_should_be_on(*, management: bool, cycle_active: bool, allowed: bool, allow_start_now: bool) -> bool:
-    """Prise attendue allumée d'après le plan : cycle en cours, ou gestion active + plage ouverte + départ autorisé."""
-    return bool(cycle_active or (management and allowed and allow_start_now))
+def socket_should_be_on(
+    *, management: bool, cycle_active: bool, allowed: bool, allow_start_now: bool,
+    always_on: bool = False, pending: bool = False,
+) -> bool:
+    """Prise attendue allumée d'après le plan : cycle en cours, ou gestion active + plage ouverte + départ autorisé.
+
+    Prise toujours alimentée : allumée en permanence sauf attente en cours (démarrage différé).
+    """
+    if cycle_active:
+        return True
+    if always_on and management:
+        return not pending
+    return bool(management and allowed and allow_start_now and not pending)
 
 
 def socket_sync_status(expected_on: bool, state: str | None) -> str:

@@ -178,6 +178,24 @@ Actif seulement en tarif **bi-horaire** (structure HP/HC, hors dynamique). Il co
 - En observation, rien n'est commandé. Piloté (interrupteur actif, mode ≠ Manuel), son `allow_start_now` remplace la recommandation habituelle (« HC seulement » ou comparateur économique) pour les nouveaux départs.
 - Non couvert : jours de semaine / week-end différents, boiler (voir 02).
 
+## Prise toujours alimentée, démarrage différé et programmateur (1.7.713)
+
+> Sources : `domain/loads/machine_deferred.py` (décisions pures), `domain/engine/runtime_rules.py` (`machine_socket_action`, `socket_should_be_on`), `runtime/coordinator.py` (`async_guard_machine_starts`, `_async_check_deferred`, `async_program_machine`, `async_cancel_machine_program`, `_planning_machines`, `machine_deferred_view`). Tests : `tests/test_demarrage_differe.py`.
+
+**Changement de comportement voulu** : le lave-linge a `socket_always_on` par défaut (option « Prise toujours alimentée »). Sans l'option, la réconciliation du §3 est **inchangée** (paramètres `always_on`, `pending`, `released` à leur défaut).
+
+| Situation | Règle |
+|---|---|
+| option active, aucune attente, gestion Automatique | prise **allumée en permanence** (sauf délestage de cette machine) |
+| démarrage détecté (`START_DETECTED`, ou cycle `POWER_DETECTED` confirmé depuis ≤ 120 s) hors heure (plage fermée **ou** départ non autorisé) | prise coupée, démarrage annulé (`cancel_start`), machine « en attente » `HORS_HEURE` |
+| jamais coupé | cycle protégé (bouton, entité de cycle externe, > 120 s), gestion coupée, mode Arrêt, Backup, régulation arrêtée ou Manuel, 15 min de grâce après un rallumage |
+| libération `HORS_HEURE` | plage ouverte **et** départ autorisé (heure creuse, créneau du planificateur) → `turn_on` |
+| appel utilisateur (`async_user_start_machine`) | attente levée, cycle protégé, grâce de 15 min |
+
+**Programmateur** : `ready_by` (prête pour) et `start_after` (pas avant) deviennent des dates réelles. `ready_by` est transmis aux planificateurs comme `deadline`, `start_after` comme `available_from` (seulement s'il tombe aujourd'hui). Libération : avant `start_after` → attente ; à partir de `ready_by − durée effective du cycle` → libération forcée (même hors plage / tarif défavorable) ; sinon créneau favorable ; au bout de 36 h → programme expiré. Le minuteur d'une minute (`_on_machine_mode_check`) et les changements de plan déclenchent la réconciliation. Refusé pendant un cycle, régulation arrêtée ou mode Manuel. État persistant : `machine_deferred` du stockage.
+
+**Limites** : la machine doit reprendre seule après une coupure de courant (ou être relancée) ; le garde-fou n'agit qu'à la trame suivant le changement du capteur de puissance ; l'état de la prise est lu côté Home Assistant, non vérifié par une mesure ; le coordinateur n'est pas exécutable sans Home Assistant dans l'environnement de test (seules les règles pures sont testées).
+
 ## Synchronisation avec les prises
 
 - Une prise est attendue allumée si un cycle est en cours, ou si la gestion de la machine est active, la plage ouverte et le départ autorisé par le plan (`allow_start_now`).

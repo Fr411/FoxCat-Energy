@@ -48,6 +48,12 @@ async def async_setup_entry(
         FoxCatSettingTime(coordinator, key)
         for key in TIME_SETTING_KEYS
     )
+    # Programmateur de démarrage différé : deux heures par machine pilotable (n'altère aucune entité existante).
+    async_add_entities(
+        FoxCatMachineProgramTime(coordinator, machine.machine_id, machine.name, field)
+        for machine in coordinator.controllable_machines
+        for field in ("ready_by", "start_after")
+    )
 
 
 class FoxCatSettingTime(FoxCatEntity, TimeEntity):
@@ -68,3 +74,37 @@ class FoxCatSettingTime(FoxCatEntity, TimeEntity):
     # MÉTHODE : FoxCatSettingTime.async_set_value — traitement asynchrone : set value
     async def async_set_value(self, value: time) -> None:
         await self.coordinator.async_set_setting(self._setting_key, value.isoformat())
+
+
+_PROGRAM_FIELDS = {
+    "ready_by": ("prête pour", "mdi:clock-check-outline"),
+    "start_after": ("pas de départ avant", "mdi:clock-start"),
+}
+
+
+class FoxCatMachineProgramTime(FoxCatEntity, TimeEntity):
+    """Heure saisie pour le programmateur d'une machine ; le bouton « armer » la prend en compte."""
+
+    # MÉTHODE : FoxCatMachineProgramTime.__init__ — méthode spéciale __init__
+    def __init__(self, coordinator: FoxCatEnergyCoordinator, machine_id: str, machine_name: str, field: str) -> None:
+        self._machine_id = machine_id
+        self._field = field
+        label, icon = _PROGRAM_FIELDS[field]
+        safe_key = machine_id.replace(" ", "_").lower()
+        super().__init__(
+            coordinator, f"machine_{safe_key}_programmateur_{field}",
+            f"Programmateur {machine_name} · {label}", icon, "machines",
+        )
+
+    # MÉTHODE : FoxCatMachineProgramTime.native_value — Native value
+    @property
+    def native_value(self) -> time | None:
+        draft = (self.coordinator.machine_deferred.get(self._machine_id) or {}).get("draft") or {}
+        try:
+            return time.fromisoformat(str(draft[self._field]))
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    # MÉTHODE : FoxCatMachineProgramTime.async_set_value — traitement asynchrone : set value
+    async def async_set_value(self, value: time) -> None:
+        await self.coordinator.async_set_machine_program_draft(self._machine_id, self._field, value.strftime("%H:%M"))

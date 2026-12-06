@@ -81,6 +81,14 @@ class MachineCycleManager:
         self._finish(st)
         return st
 
+    # MÉTHODE : MachineCycleManager.cancel_start — Abandonne un démarrage détecté (prise coupée par le garde-fou hors heure).
+    def cancel_start(self, machine_id: str) -> MachineCycleState:
+        """Remet la machine au repos : le démarrage détecté n'a pas lieu (aucun cycle protégé, aucune trace)."""
+        st = self.state_for(machine_id)
+        st.state = IDLE; st.started_at = None; st.candidate_at = None; st.low_since = None
+        st.expected_end_at = None; st.timeout_at = None; st.origin = "NONE"
+        return st
+
     # MÉTHODE : MachineCycleManager.snapshot — Snapshot
     def snapshot(self,now:datetime)->dict[str,dict[str,Any]]:
         return {mid:{"state":st.state,"protected":st.protected,"origin":st.origin,"power_w":st.last_power_w,"started_at":st.started_at,"expected_end_at":st.expected_end_at,"timeout_at":st.timeout_at,"remaining_s":max((st.expected_end_at-now).total_seconds(),0) if st.expected_end_at and st.protected else None} for mid,st in self._states.items()}

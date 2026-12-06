@@ -192,6 +192,7 @@ from ..domain.pricing.economic_optimizer import (
     merge_price_points,
     recommend_flexible_load,
 )
+from ..domain.loads import machine_deferred as mdef
 from ..domain.loads import machine_mode as mmode
 from ..domain.loads.machines import MachineDefinition, machine_allowed, machine_definitions, schedule_boundaries
 from ..domain.loads.machine_cycle import MachineCycleManager
@@ -392,6 +393,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Coupure Internet : surveillance, mode Backup et état des prises avant la coupure.
         self.connectivity = backup_logic.ConnectivityMonitor()
         self.backup_state: dict[str, Any] = {"active": False, "handled": False, "since": None, "machines": {}}
+        # Démarrage différé (prise toujours alimentée + programmateur) : un dictionnaire par machine,
+        # ``{"pending", "reason", "since", "program", "released_at", "draft", ...}`` (voir machine_deferred.py).
+        self.machine_deferred: dict[str, dict[str, Any]] = {}
         self._probe_running = False
         # Santé : alertes temporisées, notifications déjà envoyées.
         self.health_tracker = health_logic.AlertTracker()
@@ -678,6 +682,11 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "since": saved_backup.get("since"),
                     "machines": backup_logic.capture_socket_states(saved_backup.get("machines") or {}),
                 }
+            saved_deferred = stored.get("machine_deferred")
+            if isinstance(saved_deferred, dict):
+                self.machine_deferred = {
+                    str(mid): dict(entry) for mid, entry in saved_deferred.items() if isinstance(entry, dict)
+                }
             sf = stored.get("solar_forecast")
             if isinstance(sf, dict):
                 self.solar_forecast = SolarForecast(**{k: sf.get(k, getattr(SolarForecast(), k)) for k in SolarForecast.__dataclass_fields__})
@@ -802,6 +811,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "price_backup": self.price_backup,
                 "connectivity": self.connectivity.dump(),
                 "backup_state": self.backup_state,
+                "machine_deferred": self.machine_deferred,
                 "heating_applied_c": self.heating_applied_c,
                 "heating_setpoint_tracks": self.heating_setpoint_tracks,
                 "weather_journal": self.weather_journal,
@@ -1348,6 +1358,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         snapshot = self.snapshot()
         self._record_machine_learning(snapshot=snapshot, now=now, source="TELEMETRY_EVENT")
         self.async_set_updated_data(self._build_data(snapshot))
+        # Garde-fou « prise toujours alimentée » : seul ajout actif de ce gestionnaire (sans effet si aucune machine concernée).
+        if any(machine.socket_always_on for machine in self.controllable_machines):
+            self.hass.async_create_task(self.async_guard_machine_starts())
 
     # MÉTHODE : FoxCatEnergyCoordinator._on_pv_event — On pv event
     @callback
@@ -2317,6 +2330,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         learning = self.machine_learning.view()
         cycles = self.machine_cycle_manager.snapshot(now)
+        # Programmateur : l'échéance « prête pour » d'un programme armé est transmise aux planificateurs.
+        planning_machines = self._planning_machines(now)
         recommendations: dict[str, Any] = {}
         for machine in self.controllable_machines:
             profile = learning.get(machine.machine_id, {})
@@ -2354,7 +2369,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             mode_dynamic_active=scheduler_active,
             import_points=import_points,
             export_points=export_points,
-            machines=self.controllable_machines,
+            machines=planning_machines,
             learning=learning,
             cycles=cycles,
             market_decision=decision,
@@ -2389,7 +2404,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
             )
         )
-        planner = build_flexible_load_plan(now=now,snapshot=snap,settings=self.settings,import_points=import_points,export_points=export_points,machines=self.controllable_machines,learning=learning,cycles=cycles,price_analysis=price_analysis,solar_forecast=self.solar_forecast,boiler_thermal=boiler_thermal,boiler_user_override=str(self.core_state.get("boiler_user_override","AUTO")),peak_shaving_active=peak_shaving_active)
+        planner = build_flexible_load_plan(now=now,snapshot=snap,settings=self.settings,import_points=import_points,export_points=export_points,machines=planning_machines,learning=learning,cycles=cycles,price_analysis=price_analysis,solar_forecast=self.solar_forecast,boiler_thermal=boiler_thermal,boiler_user_override=str(self.core_state.get("boiler_user_override","AUTO")),peak_shaving_active=peak_shaving_active)
         dynamic_planner_is_authoritative = bool(
             tariff_dimensions(self.settings).dynamic
             and str(self.settings.get("mode")) != MODE_MANUAL
@@ -2403,7 +2418,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             dynamic_active=bool(tariff_dimensions(self.settings).dynamic),
             import_points=import_points,
             export_points=export_points,
-            machines=self.controllable_machines,
+            machines=planning_machines,
             learning=learning,
             cycles=cycles,
             solar_forecast=self.solar_forecast,
@@ -2437,7 +2452,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hp_price=tariff.get("hp_price") if isinstance(tariff.get("hp_price"), (int, float)) else None,
             hc_price=tariff.get("hc_price") if isinstance(tariff.get("hc_price"), (int, float)) else None,
             export_points=export_points,
-            machines=self.controllable_machines,
+            machines=planning_machines,
             learning=learning,
             cycles=cycles,
             solar_forecast=self.solar_forecast,
@@ -4113,6 +4128,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "window_open": machine_allowed(machine, now) if machine.controllable else False,
                 "tariff_period": tariff_period(now, self.settings),
                 "tariff_start_favorable": self._tariff_start_favorable(machine, economic_view=economic_view) if machine.controllable else False,
+                "socket_always_on": machine.socket_always_on if machine.controllable else False,
+                "deferred": self.machine_deferred_view(machine, economic_view) if machine.controllable else None,
             })
         return result
 
@@ -4174,6 +4191,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for machine in expired:
             _LOGGER.info("Machine %s : 24 h en mode Manuel, retour en mode Automatique.", machine.name)
             await self.async_set_machine_mode(machine.machine_id, mmode.MACHINE_MODE_AUTO)
+        # Démarrage différé : libération horaire (heure creuse, échéance du programme).
+        await self._async_check_deferred(now)
         # Mode Arrêt : une prise rallumée à la main est recoupée (sauf cycle en cours).
         for machine in self.controllable_machines:
             if self.machine_mode(machine) != mmode.MACHINE_MODE_OFF or not machine.switch_entity:
@@ -4236,6 +4255,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if machine is None or not machine.switch_entity:
             return False
         now = dt_util.now()
+        # Appel de l'utilisateur : l'attente (hors heure ou programme) est levée, sans nouvelle coupure pendant la grâce.
+        self._clear_deferred(machine.machine_id, now, mdef.RELEASE_USER)
         self.machine_cycle_manager.force_start(
             machine.machine_id, now,
             duration_minutes=self._effective_cycle_minutes(machine),
@@ -4378,6 +4399,16 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # démarrage automatique est bloqué en période défavorable.
             # Mode Backup : on lâche les freins, la prise reste alimentée (sauf protection du disjoncteur).
             backup_on = self.backup_active and not high_load_block
+            # Démarrage différé : attente en cours (hors heure détecté ou programme armé) et libération éventuelle.
+            deferred = self.machine_deferred.get(machine.machine_id)
+            if deferred and deferred.get("pending") and cycle_active:
+                self._clear_deferred(machine.machine_id, now, mdef.RELEASE_USER)
+                deferred = None
+            pending = bool(deferred and deferred.get("pending"))
+            released, release_reason = mdef.pending_release(
+                deferred, now, favorable=bool(allowed and tariff_ok),
+                duration_minutes=self._effective_cycle_minutes(machine),
+            )
             # A-23 : gestion automatique coupée = FoxCat rend la main (aucune commande),
             # sauf pour couper une machine délestable pendant une urgence du disjoncteur.
             service = rules.machine_socket_action(
@@ -4389,6 +4420,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 allowed=allowed,
                 tariff_ok=tariff_ok,
                 stopped=self.machine_mode(machine) == mmode.MACHINE_MODE_OFF,
+                always_on=machine.socket_always_on,
+                pending=pending,
+                released=released,
             )
             if service is None:
                 continue
@@ -4396,6 +4430,229 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self.hass.services.async_call("switch", service, {"entity_id": socket}, blocking=False)
             except Exception as err:  # pragma: no cover
                 _LOGGER.warning("FoxCat machine socket command failed for %s (%s): %s", machine.name, socket, err)
+                continue
+            if pending and released and service == rules.SOCKET_ON:
+                self._clear_deferred(machine.machine_id, now, release_reason, announce=machine)
+
+    # MÉTHODE : FoxCatEnergyCoordinator._planning_machines — Machines vues par les planificateurs (échéance du programmateur)
+    def _planning_machines(self, now: datetime) -> list[MachineDefinition]:
+        """Machines pour les planificateurs : « prête pour » / « pas avant » d'un programme armé deviennent
+        ``deadline`` / ``available_from``. Sans programme armé, ce sont exactement les machines configurées."""
+        result: list[MachineDefinition] = []
+        for machine in self.controllable_machines:
+            entry = self.machine_deferred.get(machine.machine_id)
+            overrides = mdef.planner_overrides(entry.get("program"), now) if entry and entry.get("pending") else {}
+            result.append(dataclasses.replace(machine, **overrides) if overrides else machine)
+        return result
+
+    # MÉTHODE : FoxCatEnergyCoordinator.machine_deferred_view — Vue d'une machine : attente, programme, créneau prévu
+    def machine_deferred_view(self, machine: MachineDefinition, economic_view: dict[str, Any] | None = None) -> dict[str, Any]:
+        entry = self.machine_deferred.get(machine.machine_id) or {}
+        program = entry.get("program") if entry.get("pending") else None
+        planned = None
+        for source in ("dynamic_planner", "bihoraire_planner", "planner"):
+            plan = ((economic_view or {}).get(source, {}).get("machines") or {}).get(machine.machine_id)
+            if isinstance(plan, dict) and plan.get("planned_start"):
+                planned = plan.get("planned_start")
+                break
+        draft = entry.get("draft") or {}
+        return {
+            "pending": bool(entry.get("pending")),
+            "reason": entry.get("reason") if entry.get("pending") else None,
+            "since": entry.get("since") if entry.get("pending") else None,
+            "program": dict(program) if program else None,
+            "ready_by": mdef.hhmm(mdef.parse_iso((program or {}).get("ready_by_at"))) or None,
+            "start_after": mdef.hhmm(mdef.parse_iso((program or {}).get("start_after_at"))) or None,
+            "planned_start": planned if entry.get("pending") else None,
+            "last_release": entry.get("last_release"),
+            "last_release_at": entry.get("last_release_at"),
+            "draft_ready_by": draft.get("ready_by"),
+            "draft_start_after": draft.get("start_after"),
+        }
+
+    # MÉTHODE : FoxCatEnergyCoordinator._publish_machine_event — Message utilisateur ↔ EMS pour un événement de démarrage différé
+    def _publish_machine_event(self, action: str, machine: MachineDefinition, reason: str) -> None:
+        now = dt_util.now()
+        message_id = self.energy_bus.publish_message(
+            source="EMS", target="UTILISATEUR", action=f"{action}:{machine.machine_id}",
+            delta_w=0.0, now=now, frame_id=self._frame_id, machine=machine.name, reason=reason,
+        )
+        self.energy_bus.mark_processed(message_id, by="EMS", now=now, reason=reason)
+        self.core_state["last_reason"] = f"{machine.name} : {reason}"
+
+    # MÉTHODE : FoxCatEnergyCoordinator._clear_deferred — Fin d'attente : libération, appel utilisateur ou annulation
+    def _clear_deferred(self, machine_id: str, now: datetime, reason: str, *, announce: MachineDefinition | None = None) -> None:
+        entry = self.machine_deferred.get(machine_id)
+        if not entry or not entry.get("pending"):
+            if entry is not None and reason == mdef.RELEASE_USER:
+                entry["released_at"] = now.isoformat()  # grâce : un démarrage juste après l'appel n'est pas recoupé
+            elif entry is None and reason == mdef.RELEASE_USER:
+                self.machine_deferred[machine_id] = {"pending": False, "released_at": now.isoformat()}
+            return
+        entry.update({
+            "pending": False, "reason": None, "program": None, "released_at": now.isoformat(),
+            "last_release": reason, "last_release_at": now.isoformat(),
+        })
+        if announce is not None:
+            self._publish_machine_event(
+                "MACHINE_DEFERRED_RELEASE", announce,
+                f"démarrage différé libéré ({reason}) : prise rallumée.",
+            )
+            self.async_set_updated_data(self._build_data())
+        self.hass.async_create_task(self._async_save())
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_guard_machine_starts — Coupe la prise sur un démarrage détecté hors heure
+    async def async_guard_machine_starts(self) -> None:
+        """Procédure « prise toujours alimentée » : un démarrage détecté hors heure coupe la prise.
+
+        La machine est mémorisée « en attente » ; la prise est rallumée à la prochaine heure favorable ou sur appel de
+        l'utilisateur. Un cycle protégé n'est jamais coupé (voir ``machine_deferred.guard_should_cut``).
+        """
+        if not bool(self.settings.get("regulation_active")) or str(self.settings.get("mode")) == MODE_MANUAL:
+            return
+        candidates = [m for m in self.controllable_machines if m.socket_always_on]
+        if not candidates:
+            return
+        self._refresh_machine_cycles()
+        now = dt_util.now()
+        economic_view: dict[str, Any] | None = None
+        for machine in candidates:
+            cycle = self.machine_cycle_manager.state_for(machine.machine_id)
+            if cycle.state not in ("START_DETECTED", "PROTECTED_CYCLE"):
+                continue
+            entry = self.machine_deferred.get(machine.machine_id) or {}
+            common = dict(
+                always_on=True,
+                management=bool(self.settings.get(machine.setting_key, machine.automatic_default))
+                and bool(self.settings.get("device_machines_enabled", True)),
+                stopped=self.machine_mode(machine) == mmode.MACHINE_MODE_OFF,
+                backup_on=self.backup_active,
+                cycle_state=cycle.state,
+                cycle_origin=cycle.origin,
+                started_at=cycle.started_at,
+                now=now,
+                grace=mdef.in_grace(entry.get("released_at"), now),
+                already_pending=bool(entry.get("pending")),
+            )
+            if not mdef.guard_should_cut(favorable=False, **common):
+                continue
+            if economic_view is None:
+                economic_view = self._economic_view(self.snapshot(), prices=self.prices(), now=now)
+            favorable = bool(
+                machine_allowed(machine, now)
+                and self._tariff_start_favorable(machine, economic_view=economic_view)
+            )
+            if not mdef.guard_should_cut(favorable=favorable, **common):
+                continue
+            # L'état « en attente » est posé avant tout await : une seconde trame ne recoupe pas deux fois.
+            self.machine_deferred[machine.machine_id] = {
+                **entry, "pending": True, "reason": mdef.HOLD_OFF_HOURS, "since": now.isoformat(),
+                "program": entry.get("program"), "released_at": None,
+            }
+            self.machine_cycle_manager.cancel_start(machine.machine_id)
+            try:
+                await self.hass.services.async_call(
+                    "switch", rules.SOCKET_OFF, {"entity_id": machine.switch_entity}, blocking=False,
+                )
+            except Exception as err:  # pragma: no cover
+                _LOGGER.warning("Coupure de la prise %s (%s) impossible : %s", machine.name, machine.switch_entity, err)
+            self._publish_machine_event(
+                "MACHINE_DEFERRED_CUT", machine,
+                "démarrage détecté hors heure : prise coupée, redémarrage à la prochaine heure creuse ou sur appel.",
+            )
+            await self._async_save()
+            self.async_set_updated_data(self._build_data())
+
+    # MÉTHODE : FoxCatEnergyCoordinator._async_check_deferred — Libération horaire des machines en attente
+    async def _async_check_deferred(self, now: datetime) -> None:
+        pending = [
+            machine for machine in self.controllable_machines
+            if (self.machine_deferred.get(machine.machine_id) or {}).get("pending")
+        ]
+        if not pending or not bool(self.settings.get("regulation_active")) or str(self.settings.get("mode")) == MODE_MANUAL:
+            return
+        economic_view = self._economic_view(self.snapshot(), prices=self.prices(), now=now)
+        for machine in pending:
+            favorable = bool(
+                machine_allowed(machine, now) and self._tariff_start_favorable(machine, economic_view=economic_view)
+            )
+            due, _reason = mdef.pending_release(
+                self.machine_deferred.get(machine.machine_id), now,
+                favorable=favorable, duration_minutes=self._effective_cycle_minutes(machine),
+            )
+            if due:
+                await self.async_reconcile_machines()
+                return
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_set_machine_program_draft — Heures saisies pour le programmateur
+    async def async_set_machine_program_draft(self, machine_id: str, field: str, value: str | None) -> None:
+        if field not in ("ready_by", "start_after") or not any(m.machine_id == machine_id for m in self.controllable_machines):
+            return
+        entry = self.machine_deferred.setdefault(machine_id, {"pending": False})
+        draft = dict(entry.get("draft") or {})
+        draft[field] = value[:5] if value else None
+        entry["draft"] = draft
+        await self._async_save()
+        self.async_set_updated_data(self._build_data())
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_program_machine — Arme le programmateur d'une machine (démarrage différé)
+    async def async_program_machine(
+        self, machine_id: str, ready_by: str | None = None, start_after: str | None = None
+    ) -> bool:
+        """Arme un démarrage différé relié au planificateur.
+
+        ``ready_by`` : heure à laquelle la machine doit avoir fini ; ``start_after`` : pas de démarrage avant.
+        Sans l'une ni l'autre, les heures saisies (entités « Programmateur ») sont utilisées.
+        La prise est coupée jusqu'au créneau retenu par le planificateur, au plus tard à ``ready_by − durée du cycle``.
+        """
+        machine = next((m for m in self.controllable_machines if m.machine_id == machine_id), None)
+        if machine is None:
+            return False
+        now = dt_util.now()
+        draft = (self.machine_deferred.get(machine_id) or {}).get("draft") or {}
+        ready_by = ready_by or draft.get("ready_by")
+        start_after = start_after or draft.get("start_after")
+        if not bool(self.settings.get("regulation_active")) or str(self.settings.get("mode")) == MODE_MANUAL:
+            self.core_state["last_reason"] = f"Programmateur {machine.name} refusé : régulation arrêtée ou mode Manuel."
+            self.async_set_updated_data(self._build_data())
+            return False
+        self._refresh_machine_cycles()
+        program = mdef.build_program(ready_by, start_after, now)
+        if program is None or self.machine_cycle_manager.is_protected(machine_id):
+            self.core_state["last_reason"] = (
+                f"Programmateur {machine.name} refusé : "
+                + ("cycle en cours." if program is not None else "aucune heure lisible.")
+            )
+            self.async_set_updated_data(self._build_data())
+            return False
+        entry = self.machine_deferred.setdefault(machine_id, {})
+        entry.update({
+            "pending": True, "reason": mdef.HOLD_PROGRAM, "since": now.isoformat(),
+            "program": program, "released_at": None,
+        })
+        self._publish_machine_event(
+            "MACHINE_PROGRAM_ARMED", machine,
+            f"programmateur armé (prête pour {ready_by or '—'}, pas avant {start_after or '—'}) : prise coupée jusqu'au créneau du planificateur.",
+        )
+        await self._async_save()
+        await self.async_reconcile_machines()
+        self.async_set_updated_data(self._build_data())
+        return True
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_cancel_machine_program — Annule l'attente et le programme d'une machine
+    async def async_cancel_machine_program(self, machine_id: str) -> bool:
+        """Annule programme et attente : la prise retrouve sa règle normale (rallumée si « toujours alimentée »)."""
+        machine = next((m for m in self.controllable_machines if m.machine_id == machine_id), None)
+        entry = self.machine_deferred.get(machine_id)
+        if machine is None or not entry or not entry.get("pending"):
+            return False
+        now = dt_util.now()
+        entry.update({"pending": False, "reason": None, "program": None, "last_release": "ANNULE", "last_release_at": now.isoformat()})
+        self._publish_machine_event("MACHINE_PROGRAM_CANCELLED", machine, "programme et attente annulés.")
+        await self._async_save()
+        await self.async_reconcile_machines()
+        self.async_set_updated_data(self._build_data())
+        return True
 
     # MÉTHODE : FoxCatEnergyCoordinator.backup_active — Le mode Backup est en vigueur
     @property

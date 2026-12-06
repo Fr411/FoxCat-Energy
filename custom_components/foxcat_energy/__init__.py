@@ -20,6 +20,14 @@ _LOGGER = logging.getLogger(__name__)
 _PROFILE_SCHEMA = vol.Schema(
     {vol.Optional("name", default="default"): str}
 )
+_PROGRAM_SCHEMA = vol.Schema(
+    {
+        vol.Required("machine_id"): str,
+        vol.Optional("ready_by"): vol.Any(None, str),
+        vol.Optional("start_after"): vol.Any(None, str),
+    }
+)
+_CANCEL_PROGRAM_SCHEMA = vol.Schema({vol.Required("machine_id"): str})
 
 
 # FONCTION : _profile_directory — Profile directory
@@ -90,6 +98,26 @@ def _async_register_profile_services(hass: HomeAssistant) -> None:
         )
         await coordinator.async_apply_settings_profile(defaults)
 
+    # FONCTION ASYNCHRONE : program_machine — Arme le programmateur d'une machine (démarrage différé)
+    async def program_machine(call: ServiceCall) -> None:
+        coordinator = _coordinator(hass)
+        ok = await coordinator.async_program_machine(
+            call.data["machine_id"], call.data.get("ready_by"), call.data.get("start_after"),
+        )
+        if not ok:
+            raise HomeAssistantError(str(coordinator.core_state.get("last_reason") or "Programmateur refusé."))
+
+    # FONCTION ASYNCHRONE : cancel_machine_program — Annule programme et attente d'une machine
+    async def cancel_machine_program(call: ServiceCall) -> None:
+        await _coordinator(hass).async_cancel_machine_program(call.data["machine_id"])
+
+    for service, handler, schema in (
+        ("program_machine", program_machine, _PROGRAM_SCHEMA),
+        ("cancel_machine_program", cancel_machine_program, _CANCEL_PROGRAM_SCHEMA),
+    ):
+        if not hass.services.has_service(DOMAIN, service):
+            hass.services.async_register(DOMAIN, service, handler, schema=schema)
+
     services = (
         ("save_settings_profile", save_profile),
         ("load_settings_profile", load_profile),
@@ -102,7 +130,7 @@ def _async_register_profile_services(hass: HomeAssistant) -> None:
 
 # FONCTION : _async_remove_profile_services — Initialisation remove profile services
 def _async_remove_profile_services(hass: HomeAssistant) -> None:
-    for service in ("save_settings_profile", "load_settings_profile", "reset_settings"):
+    for service in ("save_settings_profile", "load_settings_profile", "reset_settings", "program_machine", "cancel_machine_program"):
         if hass.services.has_service(DOMAIN, service):
             hass.services.async_remove(DOMAIN, service)
 
