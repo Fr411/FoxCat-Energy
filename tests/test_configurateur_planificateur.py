@@ -8,7 +8,7 @@ from pathlib import Path
 
 COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "foxcat_energy"
 VERSIONS = COMPONENT / "dashboard" / "versions"
-ROLES = ("program_ready_by", "program_start_after", "program_arm", "program_cancel")
+ROLES = ("program_enabled", "program_ready_by", "program_start_after", "program_arm", "program_cancel")
 MACHINES = ("washer", "dryer", "dishwasher")
 
 
@@ -22,6 +22,8 @@ class Configurateur(unittest.TestCase):
                 for role in ROLES:
                     self.assertIn(f"[[foxcat:machines.{machine}.{role}]]", text, (name, machine, role))
             self.assertIn("d.reason === 'PROGRAMME'", text, name)
+            self.assertIn("name: Confirmer", text, name)
+            self.assertIn("name: Programmateur activé", text, name)
 
     def test_roles_du_registre_correspondent_aux_entites(self):
         registry = (COMPONENT / "runtime" / "registry.py").read_text(encoding="utf-8")
@@ -30,8 +32,10 @@ class Configurateur(unittest.TestCase):
         self.assertIn('f"machine_{safe_key}_programmateur_{field}"', time_py)
         self.assertIn('f"machine_{safe_key}_programmateur_armer"', button_py)
         self.assertIn('f"machine_{safe_key}_programmateur_annuler"', button_py)
+        switch_py = (COMPONENT / "switch.py").read_text(encoding="utf-8")
+        self.assertIn('f"machine_{safe_key}_programmateur_actif"', switch_py)
         for machine in MACHINES:
-            for role, key in zip(ROLES, ("programmateur_ready_by", "programmateur_start_after", "programmateur_armer", "programmateur_annuler")):
+            for role, key in zip(ROLES, ("programmateur_actif", "programmateur_ready_by", "programmateur_start_after", "programmateur_armer", "programmateur_annuler")):
                 self.assertIn(f'_native("machines.{machine}.{role}", "Machines", "machine_{machine}_{key}")', registry)
 
     def test_plan_expose_deferred(self):

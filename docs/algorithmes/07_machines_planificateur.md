@@ -182,7 +182,7 @@ Actif seulement en tarif **bi-horaire** (structure HP/HC, hors dynamique). Il co
 
 > Sources : `domain/loads/machine_deferred.py` (décisions pures), `domain/engine/runtime_rules.py` (`machine_socket_action`, `socket_should_be_on`), `runtime/coordinator.py` (`async_guard_machine_starts`, `_async_check_deferred`, `async_program_machine`, `async_cancel_machine_program`, `_planning_machines`, `machine_deferred_view`). Tests : `tests/test_demarrage_differe.py`.
 
-**Changement de comportement voulu** : le lave-linge a `socket_always_on` par défaut (option « Prise toujours alimentée »). Sans l'option, la réconciliation du §3 est **inchangée** (paramètres `always_on`, `pending`, `released` à leur défaut).
+**Changement de comportement voulu** : toutes les machines (lave-linge, sèche-linge, lave-vaisselle ; jamais le boiler) ont `socket_always_on` par défaut depuis la 1.7.714 (option « Prise toujours alimentée » ; avant : lave-linge seul). Programmateur 1.7.714 : activé (`enabled`) + confirmé requis ; `build_program(..., duration_minutes)` calcule `start_at = fin − durée` (bornée par « pas avant » et `now`), `program_release` rallume à `start_at` (`HEURE_PROGRAMMEE`), `run_update` efface le brouillon à la fin du cycle. Sans l'option, la réconciliation du §3 est **inchangée** (paramètres `always_on`, `pending`, `released` à leur défaut).
 
 | Situation | Règle |
 |---|---|

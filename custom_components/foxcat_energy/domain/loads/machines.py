@@ -143,8 +143,8 @@ def machine_from_dict(raw: dict[str, Any]) -> MachineDefinition | None:
         automatic_default=bool(raw.get("automatic", True)),
         sheddable=bool(raw.get("sheddable", True)),
         legacy_setting_key=legacy_setting_key,
-        # Changement voulu (1.7.713) : le lave-linge a sa prise alimentée en permanence par défaut.
-        socket_always_on=bool(raw.get("socket_always_on", machine_id == "washer")),
+        # Changement voulu (1.7.714) : la prise de toutes les machines est alimentée en permanence par défaut.
+        socket_always_on=bool(raw.get("socket_always_on", True)),
         cycle_start_w=float(raw.get("cycle_start_w",10.0)),
         cycle_start_confirm_s=float(raw.get("cycle_start_confirm_s",20.0)),
         cycle_duration_minutes=float(raw.get("cycle_duration_minutes",120.0)),
@@ -193,7 +193,7 @@ def legacy_machine_definitions(config: dict[str, Any]) -> list[MachineDefinition
             on_2=_str(config.get(on2), DEFAULT_ON_2),
             off_2=_str(config.get(off2), DEFAULT_OFF_2),
             legacy_setting_key=setting_key,
-            socket_always_on=machine_id == "washer",
+            socket_always_on=True,
         ))
     return result
 

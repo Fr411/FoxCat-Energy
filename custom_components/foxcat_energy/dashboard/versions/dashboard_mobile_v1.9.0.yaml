@@ -12878,7 +12878,7 @@ views:
               const s2 = l.m ? num(l.m.expected_saving_eur) : null;
               return `<div style="${glass};padding:14px 16px"><div style="display:flex;align-items:center;gap:12px"><div style="width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;background:${l.color}22;color:${l.color};box-shadow:inset 0 0 0 1px ${l.color}55;flex:none">${l.rank}</div><div style="min-width:0"><div style="font-weight:700;font-size:14px">${esc(l.name)}</div><div style="font-size:11.5px;color:${dd[1]}">${esc(dd[0])}</div></div><div style="margin-left:auto;text-align:right"><div style="font-size:17px;font-weight:800;color:${l.color}">${cd || '—'}</div><div style="font-size:11px;color:#8fa6bf">${l.first ? `${l.isBoiler && l.bo && l.bo.start_ts ? '⏻ ' : ''}${fmtT(l.first[0])} → ${fmtT(l.runs[l.runs.length - 1][1])}` : ''}</div></div></div>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${s2 ? pill('− ' + fmtE(s2), '#34d399') : ''}${lr ? pill('🧠 ' + (lr.learned ? (l.m.learning_cycles || '?') + ' cycles' : 'réglages'), lr.learned ? '#a78bfa' : '#6b7a90') : ''}${l.m && l.m.energy_kwh != null ? pill(Number(l.m.energy_kwh).toFixed(2).replace('.', ',') + ' kWh', '#a9bbd0') : ''}${l.isBoiler && bTemp ? pill(bTemp + ' → ' + bTgt + ' °C', '#fb923c') : ''}</div>
-                <div style="font-size:11.5px;color:#8fa6bf;margin-top:9px;line-height:1.4">${esc(l.reason || '')}${(() => { const d = (l.m || {}).deferred; if (!d || !d.pending) return ''; const why = d.reason === 'PROGRAMME' ? ('Programme' + (d.ready_by ? ' · terminée pour ' + esc(d.ready_by) : '') + (d.start_after ? ' · pas avant ' + esc(d.start_after) : '')) : 'Démarrage hors heure coupé : prise rallumée à la prochaine fenêtre disponible'; return '<br><span style="color:#fbbf24">⏳ ' + why + '</span>'; })()}</div></div>`;
+                <div style="font-size:11.5px;color:#8fa6bf;margin-top:9px;line-height:1.4">${esc(l.reason || '')}${(() => { const d = (l.m || {}).deferred; if (!d || !d.pending) return ''; const why = d.reason === 'PROGRAMME' ? ('Programme' + (d.ready_by ? ' · terminée pour ' + esc(d.ready_by) : '') + (d.start_after ? ' · pas avant ' + esc(d.start_after) : '') + (d.planned_start && d.planned_end ? ' · départ ' + new Date(d.planned_start).toLocaleTimeString('fr-BE', {hour: '2-digit', minute: '2-digit'}) + ' → fin ' + new Date(d.planned_end).toLocaleTimeString('fr-BE', {hour: '2-digit', minute: '2-digit'}) : '')) : 'Démarrage hors heure coupé : prise rallumée à la prochaine fenêtre disponible'; return '<br><span style="color:#fbbf24">⏳ ' + why + '</span>'; })()}</div></div>`;
             }).join('');
             return `<div class="p" style="position:relative;overflow:hidden;padding:16px 14px 18px;border-radius:26px">
               <div style="position:absolute;width:300px;height:300px;left:-110px;top:-120px;background:radial-gradient(circle,#ff7a1a40,transparent 68%);pointer-events:none"></div>
@@ -13018,9 +13018,11 @@ views:
       state_color: true
       entities:
       - type: section
-        label: "Indiquez l'heure à laquelle la machine doit avoir fini, puis « Armer » (prise coupée) : le planificateur choisit le meilleur créneau et la prise est rallumée à ce moment. Sans programme, la prise est rallumée à la prochaine fenêtre disponible."
+        label: "1) Activez le programmateur. 2) Saisissez « Terminée pour ». 3) Confirmez : le départ est calculé avec la durée de la machine pour finir à l'heure dite (visible dans le planificateur). Les heures s'effacent à la fin du cycle. Sans programme, la prise reste alimentée ; un démarrage hors fenêtre la coupe jusqu'à la prochaine fenêtre."
       - type: section
         label: Lave-linge
+      - entity: [[foxcat:machines.washer.program_enabled]]
+        name: Programmateur activé
       - entity: [[foxcat:machines.washer.program_ready_by]]
         name: Terminée pour (heure de fin souhaitée)
       - entity: [[foxcat:machines.washer.program_start_after]]
@@ -13028,7 +13030,7 @@ views:
       - type: buttons
         entities:
         - entity: [[foxcat:machines.washer.program_arm]]
-          name: Armer
+          name: Confirmer
           icon: mdi:timer-play-outline
           tap_action:
             action: call-service
@@ -13045,6 +13047,8 @@ views:
               entity_id: [[foxcat:machines.washer.program_cancel]]
       - type: section
         label: Sèche-linge
+      - entity: [[foxcat:machines.dryer.program_enabled]]
+        name: Programmateur activé
       - entity: [[foxcat:machines.dryer.program_ready_by]]
         name: Terminée pour (heure de fin souhaitée)
       - entity: [[foxcat:machines.dryer.program_start_after]]
@@ -13052,7 +13056,7 @@ views:
       - type: buttons
         entities:
         - entity: [[foxcat:machines.dryer.program_arm]]
-          name: Armer
+          name: Confirmer
           icon: mdi:timer-play-outline
           tap_action:
             action: call-service
@@ -13069,6 +13073,8 @@ views:
               entity_id: [[foxcat:machines.dryer.program_cancel]]
       - type: section
         label: Lave-vaisselle
+      - entity: [[foxcat:machines.dishwasher.program_enabled]]
+        name: Programmateur activé
       - entity: [[foxcat:machines.dishwasher.program_ready_by]]
         name: Terminée pour (heure de fin souhaitée)
       - entity: [[foxcat:machines.dishwasher.program_start_after]]
@@ -13076,7 +13082,7 @@ views:
       - type: buttons
         entities:
         - entity: [[foxcat:machines.dishwasher.program_arm]]
-          name: Armer
+          name: Confirmer
           icon: mdi:timer-play-outline
           tap_action:
             action: call-service

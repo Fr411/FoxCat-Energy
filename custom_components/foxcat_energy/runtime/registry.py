@@ -251,14 +251,17 @@ _native("machines.washer.program_ready_by", "Machines", "machine_washer_programm
 _native("machines.washer.program_start_after", "Machines", "machine_washer_programmateur_start_after")
 _native("machines.washer.program_arm", "Machines", "machine_washer_programmateur_armer")
 _native("machines.washer.program_cancel", "Machines", "machine_washer_programmateur_annuler")
+_native("machines.washer.program_enabled", "Machines", "machine_washer_programmateur_actif")
 _native("machines.dryer.program_ready_by", "Machines", "machine_dryer_programmateur_ready_by")
 _native("machines.dryer.program_start_after", "Machines", "machine_dryer_programmateur_start_after")
 _native("machines.dryer.program_arm", "Machines", "machine_dryer_programmateur_armer")
 _native("machines.dryer.program_cancel", "Machines", "machine_dryer_programmateur_annuler")
+_native("machines.dryer.program_enabled", "Machines", "machine_dryer_programmateur_actif")
 _native("machines.dishwasher.program_ready_by", "Machines", "machine_dishwasher_programmateur_ready_by")
 _native("machines.dishwasher.program_start_after", "Machines", "machine_dishwasher_programmateur_start_after")
 _native("machines.dishwasher.program_arm", "Machines", "machine_dishwasher_programmateur_armer")
 _native("machines.dishwasher.program_cancel", "Machines", "machine_dishwasher_programmateur_annuler")
+_native("machines.dishwasher.program_enabled", "Machines", "machine_dishwasher_programmateur_actif")
 _native("machines.window", "Machines", "fenetre_machines")
 _native("machines.protected", "Machines", "machine_protegee_active")
 
@@ -670,6 +673,7 @@ def resolve_registry(
             for role, suffix in (
                 ("program_ready_by", "programmateur_ready_by"), ("program_start_after", "programmateur_start_after"),
                 ("program_arm", "programmateur_armer"), ("program_cancel", "programmateur_annuler"),
+                ("program_enabled", "programmateur_actif"),
             ):
                 program_key = f"machine_{safe_key}_{suffix}"
                 if native.get(program_key):

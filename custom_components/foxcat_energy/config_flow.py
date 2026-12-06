@@ -418,7 +418,7 @@ def _machine_record_schema(current: dict[str, Any] | None = None) -> vol.Schema:
         ),
         vol.Optional("automatic", default=bool(current.get("automatic", True))): selector.BooleanSelector(),
         vol.Optional("sheddable", default=bool(current.get("sheddable", True))): selector.BooleanSelector(),
-        vol.Optional("socket_always_on", default=bool(current.get("socket_always_on", str(current.get("id", "")) == "washer"))): selector.BooleanSelector(),
+        vol.Optional("socket_always_on", default=bool(current.get("socket_always_on", True))): selector.BooleanSelector(),
         vol.Optional("cycle_start_w", default=float(current.get("cycle_start_w", 10.0))): selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=500,step=1,unit_of_measurement="W",mode=selector.NumberSelectorMode.BOX)),
         vol.Optional("cycle_start_confirm_s", default=float(current.get("cycle_start_confirm_s", 20.0))): selector.NumberSelector(selector.NumberSelectorConfig(min=5,max=120,step=5,unit_of_measurement="s",mode=selector.NumberSelectorMode.BOX)),
         vol.Optional("cycle_duration_minutes", default=float(current.get("cycle_duration_minutes", 120.0))): selector.NumberSelector(selector.NumberSelectorConfig(min=15,max=480,step=5,unit_of_measurement="min",mode=selector.NumberSelectorMode.BOX)),

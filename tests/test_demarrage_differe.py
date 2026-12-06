@@ -178,20 +178,89 @@ class Programmateur(unittest.TestCase):
 
 
 class DefinitionMachine(unittest.TestCase):
-    def test_lave_linge_alimente_en_permanence_par_defaut_les_autres_non(self):
+    def test_toutes_les_machines_alimentees_en_permanence_par_defaut(self):
+        """Changement de comportement voulu (1.7.714) : avant, seul le lave-linge ; maintenant toutes les machines."""
         from foxcat_energy.domain.loads.machines import legacy_machine_definitions, machine_from_dict
 
-        washer = machine_from_dict({"id": "washer", "name": "Lave-linge", "switch": "switch.w"})
-        dryer = machine_from_dict({"id": "dryer", "name": "Sèche-linge", "switch": "switch.d"})
-        self.assertTrue(washer.socket_always_on)
-        self.assertFalse(dryer.socket_always_on)
-        self.assertFalse(machine_from_dict({"id": "washer", "name": "L", "switch": "switch.w", "socket_always_on": False}).socket_always_on)
-        self.assertTrue(machine_from_dict({"id": "x", "name": "X", "switch": "switch.x", "socket_always_on": True}).socket_always_on)
-        self.assertEqual(machine_from_dict(washer.as_dict()).socket_always_on, True)
+        for machine_id in ("washer", "dryer", "dishwasher", "x"):
+            machine = machine_from_dict({"id": machine_id, "name": machine_id, "switch": f"switch.{machine_id}"})
+            self.assertTrue(machine.socket_always_on, machine_id)
+        # Le repli reste possible : l'option décochée redonne l'ancienne règle.
+        off = machine_from_dict({"id": "dryer", "name": "D", "switch": "switch.d", "socket_always_on": False})
+        self.assertFalse(off.socket_always_on)
+        self.assertTrue(machine_from_dict(off.as_dict() | {"socket_always_on": True}).socket_always_on)
         legacy = {m.machine_id: m.socket_always_on for m in legacy_machine_definitions(
             {"washer_socket": "switch.w", "dryer_socket": "switch.d", "dishwasher_socket": "switch.l"})}
-        self.assertLessEqual(set(legacy.values()), {True, False})
-        self.assertFalse(legacy.get("dryer", False))
+        self.assertEqual(set(legacy.values()), {True})
+
+
+class DepartCalcule(unittest.TestCase):
+    """Le départ est calculé avec le timer de la machine pour finir à l'heure demandée."""
+
+    def test_fin_a_l_heure_demandee(self):
+        prog = d.build_program("07:00", None, NOW, duration_minutes=120)
+        self.assertEqual(prog["start_at"], datetime(2026, 12, 7, 5, 0, tzinfo=UTC).isoformat())
+        self.assertEqual(prog["end_at"], datetime(2026, 12, 7, 7, 0, tzinfo=UTC).isoformat())
+        self.assertFalse(prog["late"])
+        self.assertEqual(prog["duration_min"], 120.0)
+
+    def test_pas_avant_repousse_le_depart(self):
+        prog = d.build_program("07:00", "06:30", NOW, duration_minutes=120)
+        # « pas avant 06:30 » (prochaine occurrence : demain) : la fin ne peut plus tenir 07:00.
+        self.assertEqual(prog["start_at"], datetime(2026, 12, 7, 6, 30, tzinfo=UTC).isoformat())
+        self.assertTrue(prog["late"] or prog["ready_by_at"] != prog["end_at"])
+
+    def test_heure_trop_proche_part_maintenant_et_le_signale(self):
+        prog = d.build_program("13:00", None, NOW, duration_minutes=120)  # 12:00 + 2 h > 13:00
+        self.assertEqual(prog["start_at"], NOW.isoformat())
+        self.assertTrue(prog["late"])
+
+    def test_sans_duree_comportement_precedent(self):
+        prog = d.build_program("07:00", "22:00", NOW)
+        self.assertNotIn("start_at", prog)
+        self.assertEqual(d.plan_override(prog), {})
+
+    def test_depart_seul(self):
+        prog = d.build_program(None, "22:00", NOW, duration_minutes=90)
+        self.assertEqual(prog["start_at"], datetime(2026, 12, 6, 22, 0, tzinfo=UTC).isoformat())
+        self.assertEqual(prog["end_at"], datetime(2026, 12, 6, 23, 30, tzinfo=UTC).isoformat())
+
+    def test_liberation_a_l_heure_calculee_meme_defavorable(self):
+        prog = d.build_program("07:00", None, NOW, duration_minutes=120)
+        start = datetime(2026, 12, 7, 5, 0, tzinfo=UTC)
+        self.assertEqual(d.program_release(prog, start - timedelta(minutes=1), favorable=True, duration_minutes=120), (False, d.HOLD_WAIT_TIME))
+        self.assertEqual(d.program_release(prog, start, favorable=False, duration_minutes=120), (True, d.RELEASE_SCHEDULED))
+
+    def test_affichage_planificateur(self):
+        prog = d.build_program("07:00", None, NOW, duration_minutes=120)
+        over = d.plan_override(prog)
+        self.assertEqual(over["planned_start"], prog["start_at"])
+        self.assertEqual(over["planned_end"], prog["end_at"])
+        self.assertEqual(over["segments"], [{"start": prog["start_at"], "end": prog["end_at"]}])
+
+    def test_surcharge_du_planificateur_utilise_le_depart_calcule(self):
+        prog = d.build_program("23:30", None, NOW, duration_minutes=90)  # départ 22:00 aujourd'hui
+        self.assertEqual(d.planner_overrides(prog, NOW), {"deadline": "23:30", "available_from": "22:00"})
+
+
+class FinDeProgrammation(unittest.TestCase):
+    def test_efface_quand_le_cycle_lance_est_termine(self):
+        run = {"released_at": NOW.isoformat(), "seen_cycle": False}
+        run, done = d.run_update(run, False, NOW + timedelta(minutes=1))
+        self.assertEqual((run["seen_cycle"], done), (False, False))      # pas encore de cycle
+        run, done = d.run_update(run, True, NOW + timedelta(minutes=5))
+        self.assertEqual((run["seen_cycle"], done), (True, False))       # cycle en cours
+        run, done = d.run_update(run, True, NOW + timedelta(hours=1))
+        self.assertFalse(done)
+        run, done = d.run_update(run, False, NOW + timedelta(hours=2))
+        self.assertEqual((run, done), (None, True))                      # cycle fini : on efface et on recommence
+
+    def test_efface_aussi_sans_cycle_apres_le_delai(self):
+        run = {"released_at": NOW.isoformat(), "seen_cycle": False}
+        self.assertEqual(d.run_update(run, False, NOW + d.RUN_NO_CYCLE_MAX), (None, True))
+
+    def test_pas_de_suivi_sans_run(self):
+        self.assertEqual(d.run_update(None, True, NOW), (None, False))
 
 
 if __name__ == "__main__":

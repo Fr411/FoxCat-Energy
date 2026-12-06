@@ -10215,7 +10215,7 @@ views:
               return `<div style="display:grid;grid-template-columns:16px 168px 1fr 150px 120px;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #131a26;font-size:13px">
                 <span style="width:8px;height:8px;border-radius:50%;background:${l.color}"></span>
                 <span><b style="font-weight:600">${l.rank}&#160;&#160;${esc(l.name)}</b><br><span style="font-size:11px;color:${d[1]}">${esc(d[0])}</span></span>
-                <span style="font-size:12px;color:#8fa6bf;line-height:1.4">${esc(l.reason || '')}${(() => { const d = (l.m || {}).deferred; if (!d || !d.pending) return ''; const why = d.reason === 'PROGRAMME' ? ('Programme' + (d.ready_by ? ' · terminée pour ' + esc(d.ready_by) : '') + (d.start_after ? ' · pas avant ' + esc(d.start_after) : '')) : 'Démarrage hors heure coupé : prise rallumée à la prochaine fenêtre disponible'; return '<br><span style="color:#fbbf24">⏳ ' + why + '</span>'; })()}${lr ? `<br><span style="color:${lr.learned ? '#a78bfa' : '#6b7a90'}">${esc(lr.text)}</span>` : ''}${sav ? ` <span style="color:#34d399">· économie ${fmtE(sav)}</span>` : ''}</span>
+                <span style="font-size:12px;color:#8fa6bf;line-height:1.4">${esc(l.reason || '')}${(() => { const d = (l.m || {}).deferred; if (!d || !d.pending) return ''; const why = d.reason === 'PROGRAMME' ? ('Programme' + (d.ready_by ? ' · terminée pour ' + esc(d.ready_by) : '') + (d.start_after ? ' · pas avant ' + esc(d.start_after) : '') + (d.planned_start && d.planned_end ? ' · départ ' + new Date(d.planned_start).toLocaleTimeString('fr-BE', {hour: '2-digit', minute: '2-digit'}) + ' → fin ' + new Date(d.planned_end).toLocaleTimeString('fr-BE', {hour: '2-digit', minute: '2-digit'}) : '')) : 'Démarrage hors heure coupé : prise rallumée à la prochaine fenêtre disponible'; return '<br><span style="color:#fbbf24">⏳ ' + why + '</span>'; })()}${lr ? `<br><span style="color:${lr.learned ? '#a78bfa' : '#6b7a90'}">${esc(lr.text)}</span>` : ''}${sav ? ` <span style="color:#34d399">· économie ${fmtE(sav)}</span>` : ''}</span>
                 <span style="font-variant-numeric:tabular-nums">${when}</span>
                 <span style="text-align:right;font-variant-numeric:tabular-nums;color:${l.color}">${cd}</span></div>`;
             }).join('');
@@ -10304,9 +10304,11 @@ views:
       state_color: true
       entities:
       - type: section
-        label: "Indiquez l'heure à laquelle la machine doit avoir fini, puis « Armer » (prise coupée) : le planificateur choisit le meilleur créneau et la prise est rallumée à ce moment. Sans programme, la prise est rallumée à la prochaine fenêtre disponible."
+        label: "1) Activez le programmateur. 2) Saisissez « Terminée pour ». 3) Confirmez : le départ est calculé avec la durée de la machine pour finir à l'heure dite (visible dans le planificateur). Les heures s'effacent à la fin du cycle. Sans programme, la prise reste alimentée ; un démarrage hors fenêtre la coupe jusqu'à la prochaine fenêtre."
       - type: section
         label: Lave-linge
+      - entity: [[foxcat:machines.washer.program_enabled]]
+        name: Programmateur activé
       - entity: [[foxcat:machines.washer.program_ready_by]]
         name: Terminée pour (heure de fin souhaitée)
       - entity: [[foxcat:machines.washer.program_start_after]]
@@ -10314,7 +10316,7 @@ views:
       - type: buttons
         entities:
         - entity: [[foxcat:machines.washer.program_arm]]
-          name: Armer
+          name: Confirmer
           icon: mdi:timer-play-outline
           tap_action:
             action: call-service
@@ -10331,6 +10333,8 @@ views:
               entity_id: [[foxcat:machines.washer.program_cancel]]
       - type: section
         label: Sèche-linge
+      - entity: [[foxcat:machines.dryer.program_enabled]]
+        name: Programmateur activé
       - entity: [[foxcat:machines.dryer.program_ready_by]]
         name: Terminée pour (heure de fin souhaitée)
       - entity: [[foxcat:machines.dryer.program_start_after]]
@@ -10338,7 +10342,7 @@ views:
       - type: buttons
         entities:
         - entity: [[foxcat:machines.dryer.program_arm]]
-          name: Armer
+          name: Confirmer
           icon: mdi:timer-play-outline
           tap_action:
             action: call-service
@@ -10355,6 +10359,8 @@ views:
               entity_id: [[foxcat:machines.dryer.program_cancel]]
       - type: section
         label: Lave-vaisselle
+      - entity: [[foxcat:machines.dishwasher.program_enabled]]
+        name: Programmateur activé
       - entity: [[foxcat:machines.dishwasher.program_ready_by]]
         name: Terminée pour (heure de fin souhaitée)
       - entity: [[foxcat:machines.dishwasher.program_start_after]]
@@ -10362,7 +10368,7 @@ views:
       - type: buttons
         entities:
         - entity: [[foxcat:machines.dishwasher.program_arm]]
-          name: Armer
+          name: Confirmer
           icon: mdi:timer-play-outline
           tap_action:
             action: call-service
