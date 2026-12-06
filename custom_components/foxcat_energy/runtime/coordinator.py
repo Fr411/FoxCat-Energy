@@ -2547,6 +2547,13 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     entry["socket_sync"] = rules.socket_sync_status(expected, state)
 
+        # Programmateur : chaque machine d'un plan porte son état d'attente / son programme (lecture seule pour les dashboards).
+        machines_by_id = {machine.machine_id: machine for machine in self.controllable_machines}
+        for plan_obj in (planner, dynamic_plan, bihoraire_plan):
+            for mid, plan_entry in (plan_obj.get("machines") or {}).items():
+                if isinstance(plan_entry, dict) and mid in machines_by_id:
+                    plan_entry["deferred"] = self.machine_deferred_view(machines_by_id[mid])
+
         future_export_prices = [point.price for point in export_points if point.at > now]
         vpp = evaluate_trade(
             tariff.get("active_buy"),

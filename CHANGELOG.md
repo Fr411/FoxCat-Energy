@@ -1,4 +1,8 @@
-# Changelog — FoxCat Energy V1.7.713
+# Changelog — FoxCat Energy V1.7.714
+
+## V1.7.714
+
+- **Configurateur du programmateur dans la vue Planificateur (dashboards 1.9.0 tablette et mobile).** Nouvelle carte « Programmateur des machines » (lave-linge, sèche-linge, lave-vaisselle) : « Terminée pour » (heure de fin souhaitée), « Pas de départ avant », boutons Armer / Annuler. Armer met à jour le planificateur (l'échéance devient sa `deadline`) ; la ligne de la machine affiche « ⏳ Programme · terminée pour … » ou « Démarrage hors heure coupé : prise rallumée à la prochaine fenêtre disponible ». Sans programme, la prise est rallumée à la prochaine fenêtre disponible (règle inchangée de la 1.7.713). Côté moteur (LOI 2) : rôles de registre `machines.<id>.program_ready_by|program_start_after|program_arm|program_cancel` et attribut `deferred` ajouté à chaque machine des plans (planificateur de charges, dynamique, bi-horaire) ; aucune carte existante retirée. Test : `tests/test_configurateur_planificateur.py`. **Non vérifié** : le rendu dans Home Assistant (régénérer le dashboard) ; une machine non configurée affiche des lignes indisponibles.
 
 ## V1.7.713
 
