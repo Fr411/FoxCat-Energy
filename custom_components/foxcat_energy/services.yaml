@@ -25,3 +25,44 @@ load_settings_profile:
 reset_settings:
   name: Réinitialiser les réglages
   description: Restaure les valeurs par défaut du moteur et des machines configurées.
+
+program_machine:
+  name: Programmer une machine
+  description: >-
+    Programmateur de démarrage différé relié au planificateur. La prise est coupée, puis rallumée au créneau
+    retenu par le planificateur, au plus tard à « prête pour » moins la durée du cycle. Sans heure donnée, les
+    heures saisies dans les entités « Programmateur » de la machine sont utilisées.
+  fields:
+    machine_id:
+      name: Machine
+      description: Identifiant de la machine (par exemple washer).
+      required: true
+      example: washer
+      selector:
+        text:
+    ready_by:
+      name: Prête pour
+      description: Heure à laquelle la machine doit avoir terminé (HH:MM).
+      required: false
+      example: "07:00"
+      selector:
+        text:
+    start_after:
+      name: Pas de départ avant
+      description: Heure avant laquelle la machine ne doit pas démarrer (HH:MM).
+      required: false
+      example: "22:00"
+      selector:
+        text:
+
+cancel_machine_program:
+  name: Annuler le programme d'une machine
+  description: Annule le programme et l'attente d'une machine ; la prise retrouve sa règle normale.
+  fields:
+    machine_id:
+      name: Machine
+      description: Identifiant de la machine.
+      required: true
+      example: washer
+      selector:
+        text:

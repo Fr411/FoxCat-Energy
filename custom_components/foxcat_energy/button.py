@@ -132,6 +132,24 @@ async def async_setup_entry(
                 "machine_user_off",
                 machine_id=machine.machine_id,
             ),
+            FoxCatActionButton(
+                coordinator,
+                f"machine_{safe_key}_programmateur_armer",
+                f"Programmateur {machine.name} · armer",
+                "mdi:timer-play-outline",
+                "user_functions",
+                "machine_program_arm",
+                machine_id=machine.machine_id,
+            ),
+            FoxCatActionButton(
+                coordinator,
+                f"machine_{safe_key}_programmateur_annuler",
+                f"Programmateur {machine.name} · annuler",
+                "mdi:timer-off-outline",
+                "user_functions",
+                "machine_program_cancel",
+                machine_id=machine.machine_id,
+            ),
         ])
     if machine_buttons:
         async_add_entities(machine_buttons)
@@ -200,6 +218,12 @@ class FoxCatActionButton(FoxCatEntity, ButtonEntity):
 
         elif self._action == "machine_user_off" and self._machine_id:
             await self.coordinator.async_user_stop_machine(self._machine_id)
+
+        elif self._action == "machine_program_arm" and self._machine_id:
+            await self.coordinator.async_program_machine(self._machine_id)
+
+        elif self._action == "machine_program_cancel" and self._machine_id:
+            await self.coordinator.async_cancel_machine_program(self._machine_id)
 
         elif self._action == "boiler_user_on":
             await self.coordinator.async_user_boiler_override("FORCE_ON")

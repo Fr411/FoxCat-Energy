@@ -4,6 +4,7 @@ Une ligne par version : version, date, résumé en une phrase, lien vers la pull
 
 | Version | Date | Résumé | Pull request |
 |---|---|---|---|
+| 1.7.713 | 2026-12-06 | Lave-linge : prise toujours alimentée, coupée sur démarrage hors heure, rallumée à l'heure creuse ou sur appel ; programmateur de démarrage différé relié au planificateur. | [#104](https://github.com/Fr411/FoxCat-Energy/pull/104) |
 | 1.7.712 | 2026-12-03 | Lois de non-régression et de séparation moteur / visualisation (`CLAUDE-IA.md`) ; moteur sans dépendance au dashboard ; durée de cycle saisie comparée à la durée apprise. | [#102](https://github.com/Fr411/FoxCat-Energy/pull/102) |
 | 1.7.711 | 2026-11-30 | Boiler : commande vérifiée à 30 s et 60 s (capteur de puissance lent), échec réévalué si la chauffe apparaît plus tard ; journal des erreurs par moteur et global ; « Ballon physique » devient « Corps de chauffe détecté ». | [#97](https://github.com/Fr411/FoxCat-Energy/pull/97) |
 | 1.7.710 | 2026-11-29 | Planificateur : tuile « Anti-légionelle · prochain cycle » (tablette et mobile 1.9.0) ; dix fonds d'écran SVG par domaine pour un dashboard « FoxCat Energy ». | [#96](https://github.com/Fr411/FoxCat-Energy/pull/96) |

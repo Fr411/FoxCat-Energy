@@ -637,6 +637,7 @@
             "data": {
               "automatic": "Gestion automatique",
               "sheddable": "Charge délestable en haute consommation",
+              "socket_always_on": "Prise toujours alimentée (coupée sur démarrage hors heure)",
               "on_1": "Allumer plage 1",
               "off_1": "Éteindre plage 1",
               "on_2": "Allumer plage 2",
@@ -689,6 +690,7 @@
             "data": {
               "automatic": "Gestion automatique",
               "sheddable": "Charge délestable en haute consommation",
+              "socket_always_on": "Prise toujours alimentée (coupée sur démarrage hors heure)",
               "on_1": "Allumer plage 1",
               "off_1": "Éteindre plage 1",
               "on_2": "Allumer plage 2",

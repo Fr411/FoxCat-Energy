@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.712** |
+| Version de l'intégration | **1.7.713** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -265,6 +265,8 @@ Le **PRI** réduit la puissance de l'onduleur par quatre relais **RRCR** (L1 à 
 - **Lave-linge, sèche-linge, lave-vaisselle** (historiques) et **machines extensibles** : chaque machine est un switch pilotable ou un **CVC en télémétrie seule** (observé, comptabilisé séparément).
 - **Fenêtre machines** : plage horaire pendant laquelle l'alimentation est autorisée.
 - **Détection et protection de cycle** : une machine en cycle n'est jamais coupée en plein programme.
+- **Prise toujours alimentée et démarrage différé (1.7.713)** : option « Prise toujours alimentée » (par défaut pour le lave-linge). La prise reste allumée ; si un démarrage est détecté **hors heure** (plage fermée ou tarif défavorable), FoxCat **coupe la prise** et met la machine « en attente » ; la prise est rallumée à la prochaine heure creuse / au créneau du planificateur, ou sur appel de l'utilisateur (bouton « Démarrage utilisateur »). Un cycle déjà commencé n'est jamais coupé (`domain/loads/machine_deferred.py`).
+- **Programmateur (1.7.713)** : pour chaque machine, « Programmateur · prête pour » et « pas de départ avant » puis le bouton « armer » (ou le service `foxcat_energy.program_machine`). La prise est coupée, l'échéance est transmise au planificateur, qui choisit le créneau ; la prise est rallumée à ce créneau, au plus tard à « prête pour − durée du cycle ». Annulation : bouton « annuler » ou service `foxcat_energy.cancel_machine_program`.
 - **Apprentissage passif** : jusqu'à 30 cycles récents par machine mesurée.
 - **Planificateur de charges flexibles** : décide du démarrage selon le surplus solaire et les prix. Il reste seul décideur de l'autorisation de démarrer, sauf si l'un des deux planificateurs ci-dessous est activé.
 - **Planificateur dynamique** (tarif dynamique) : place chaque cycle sur les créneaux les moins chers avant l'échéance, avec des bandes de prix par rang (négatif, très bas, bas, normal, élevé, pic), le surplus solaire, la puissance parallèle limitée et un plan stable (réglage « stabilité du plan »). Les machines interruptibles prennent les N créneaux les moins chers.
