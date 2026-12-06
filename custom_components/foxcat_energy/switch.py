@@ -40,6 +40,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         for machine in coordinator.controllable_machines
         if machine.setting_key not in legacy_keys
     )
+    # Programmateur de démarrage différé : un interrupteur « activé » par machine pilotable.
+    entities.extend(FoxCatMachineProgramSwitch(coordinator, machine) for machine in coordinator.controllable_machines)
     entities.extend(
         FoxCatDeviceSwitch(coordinator, definition)
         for definition in device_definitions()
@@ -98,6 +100,32 @@ class FoxCatMachineManagementSwitch(FoxCatEntity, SwitchEntity):
     # MÉTHODE : FoxCatMachineManagementSwitch.async_turn_off — traitement asynchrone : turn off
     async def async_turn_off(self, **kwargs) -> None:
         await self.coordinator.async_set_machine_enabled(self.machine.machine_id, False)
+
+
+class FoxCatMachineProgramSwitch(FoxCatEntity, SwitchEntity):
+    """Active / désactive le programmateur d'une machine (« Confirmer » n'est accepté que s'il est activé)."""
+
+    # MÉTHODE : FoxCatMachineProgramSwitch.__init__ — méthode spéciale __init__
+    def __init__(self, coordinator: FoxCatEnergyCoordinator, machine: MachineDefinition) -> None:
+        self.machine = machine
+        safe_key = machine.machine_id.replace(" ", "_").lower()
+        super().__init__(
+            coordinator, f"machine_{safe_key}_programmateur_actif",
+            f"Programmateur {machine.name} · activé", "mdi:timer-cog-outline", "machines",
+        )
+
+    # MÉTHODE : FoxCatMachineProgramSwitch.is_on — Is on
+    @property
+    def is_on(self) -> bool:
+        return bool((self.coordinator.machine_deferred.get(self.machine.machine_id) or {}).get("enabled"))
+
+    # MÉTHODE : FoxCatMachineProgramSwitch.async_turn_on — traitement asynchrone : turn on
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.coordinator.async_set_machine_program_enabled(self.machine.machine_id, True)
+
+    # MÉTHODE : FoxCatMachineProgramSwitch.async_turn_off — traitement asynchrone : turn off
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.coordinator.async_set_machine_program_enabled(self.machine.machine_id, False)
 
 
 class FoxCatDeviceSwitch(FoxCatEntity, SwitchEntity):

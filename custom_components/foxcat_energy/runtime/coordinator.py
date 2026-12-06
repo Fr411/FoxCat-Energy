@@ -2547,6 +2547,24 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     entry["socket_sync"] = rules.socket_sync_status(expected, state)
 
+        # Programmateur : chaque machine d'un plan porte son état d'attente / son programme (lecture seule pour les dashboards).
+        machines_by_id = {machine.machine_id: machine for machine in self.controllable_machines}
+        for plan_obj in (planner, dynamic_plan, bihoraire_plan):
+            for mid, plan_entry in (plan_obj.get("machines") or {}).items():
+                if isinstance(plan_entry, dict) and mid in machines_by_id:
+                    plan_entry["deferred"] = self.machine_deferred_view(machines_by_id[mid])
+                    # Programme confirmé : le planificateur affiche le départ calculé avec la durée de la machine,
+                    # donc une fin à l'heure demandée (sans programme, le plan reste celui du planificateur).
+                    entry = self.machine_deferred.get(mid) or {}
+                    override = mdef.plan_override(entry.get("program")) if entry.get("pending") else {}
+                    if override:
+                        plan_entry.update(override)
+                        plan_entry["decision"] = "WAIT"
+                        plan_entry["reason"] = (
+                            f"Programmateur : départ {mdef.hhmm(mdef.parse_iso(override['planned_start']))}, "
+                            f"fin {mdef.hhmm(mdef.parse_iso(override['planned_end']))}."
+                        )
+
         future_export_prices = [point.price for point in export_points if point.at > now]
         vpp = evaluate_trade(
             tariff.get("active_buy"),
@@ -4463,7 +4481,11 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "program": dict(program) if program else None,
             "ready_by": mdef.hhmm(mdef.parse_iso((program or {}).get("ready_by_at"))) or None,
             "start_after": mdef.hhmm(mdef.parse_iso((program or {}).get("start_after_at"))) or None,
-            "planned_start": planned if entry.get("pending") else None,
+            "planned_start": (program or {}).get("start_at") or (planned if entry.get("pending") else None),
+            "planned_end": (program or {}).get("end_at"),
+            "late": bool((program or {}).get("late")),
+            "duration_min": (program or {}).get("duration_min"),
+            "enabled": bool(entry.get("enabled")),
             "last_release": entry.get("last_release"),
             "last_release_at": entry.get("last_release_at"),
             "draft_ready_by": draft.get("ready_by"),
@@ -4489,10 +4511,14 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             elif entry is None and reason == mdef.RELEASE_USER:
                 self.machine_deferred[machine_id] = {"pending": False, "released_at": now.isoformat()}
             return
+        had_program = bool(entry.get("program"))
         entry.update({
             "pending": False, "reason": None, "program": None, "released_at": now.isoformat(),
             "last_release": reason, "last_release_at": now.isoformat(),
         })
+        if had_program:
+            # Suivi du cycle programmé : à sa fin, les heures saisies sont effacées pour recommencer.
+            entry["run"] = {"released_at": now.isoformat(), "seen_cycle": False}
         if announce is not None:
             self._publish_machine_event(
                 "MACHINE_DEFERRED_RELEASE", announce,
@@ -4565,6 +4591,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     # MÉTHODE : FoxCatEnergyCoordinator._async_check_deferred — Libération horaire des machines en attente
     async def _async_check_deferred(self, now: datetime) -> None:
+        await self._async_finish_program_runs(now)
         pending = [
             machine for machine in self.controllable_machines
             if (self.machine_deferred.get(machine.machine_id) or {}).get("pending")
@@ -4583,6 +4610,50 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if due:
                 await self.async_reconcile_machines()
                 return
+
+    # MÉTHODE : FoxCatEnergyCoordinator._async_finish_program_runs — Fin de programmation : efface les heures saisies
+    async def _async_finish_program_runs(self, now: datetime) -> None:
+        """Quand le cycle d'un programme libéré est terminé (ou n'a jamais démarré), efface « terminée pour » et
+        « pas de départ avant » : le programmateur repart de zéro."""
+        changed = False
+        self._refresh_machine_cycles()
+        for machine in self.controllable_machines:
+            entry = self.machine_deferred.get(machine.machine_id)
+            if not entry or not entry.get("run"):
+                continue
+            run, finished = mdef.run_update(entry["run"], self.machine_cycle_manager.is_protected(machine.machine_id), now)
+            if finished:
+                entry.pop("run", None)
+                entry["draft"] = {}
+                self._publish_machine_event(
+                    "MACHINE_PROGRAM_DONE", machine, "programmation terminée : heures effacées, prêt pour un nouveau programme.",
+                )
+                changed = True
+            elif run != entry.get("run"):
+                entry["run"] = run
+                changed = True
+        if changed:
+            await self._async_save()
+            self.async_set_updated_data(self._build_data())
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_set_machine_program_enabled — Interrupteur du programmateur
+    async def async_set_machine_program_enabled(self, machine_id: str, enabled: bool) -> None:
+        """Active ou désactive le programmateur d'une machine. Désactivé : tout programme armé est abandonné
+        (la prise retrouve sa règle normale) et « Confirmer » est refusé ; les heures saisies sont conservées."""
+        machine = next((m for m in self.controllable_machines if m.machine_id == machine_id), None)
+        if machine is None:
+            return
+        entry = self.machine_deferred.setdefault(machine_id, {"pending": False})
+        entry["enabled"] = bool(enabled)
+        if not enabled and entry.get("pending") and entry.get("reason") == mdef.HOLD_PROGRAM:
+            entry.update({"pending": False, "reason": None, "program": None, "last_release": "DESACTIVE",
+                          "last_release_at": dt_util.now().isoformat()})
+            self._publish_machine_event("MACHINE_PROGRAM_CANCELLED", machine, "programmateur désactivé : programme abandonné.")
+            await self._async_save()
+            await self.async_reconcile_machines()
+        else:
+            await self._async_save()
+        self.async_set_updated_data(self._build_data())
 
     # MÉTHODE : FoxCatEnergyCoordinator.async_set_machine_program_draft — Heures saisies pour le programmateur
     async def async_set_machine_program_draft(self, machine_id: str, field: str, value: str | None) -> None:
@@ -4616,8 +4687,15 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.core_state["last_reason"] = f"Programmateur {machine.name} refusé : régulation arrêtée ou mode Manuel."
             self.async_set_updated_data(self._build_data())
             return False
+        if not bool((self.machine_deferred.get(machine_id) or {}).get("enabled")):
+            self.core_state["last_reason"] = (
+                f"Programmateur {machine.name} refusé : activez d'abord « Programmateur activé »."
+            )
+            self.async_set_updated_data(self._build_data())
+            return False
         self._refresh_machine_cycles()
-        program = mdef.build_program(ready_by, start_after, now)
+        # Le départ est calculé avec le timer de la machine (durée apprise ou saisie) pour finir à l'heure demandée.
+        program = mdef.build_program(ready_by, start_after, now, self._effective_cycle_minutes(machine))
         if program is None or self.machine_cycle_manager.is_protected(machine_id):
             self.core_state["last_reason"] = (
                 f"Programmateur {machine.name} refusé : "
@@ -4632,7 +4710,10 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         })
         self._publish_machine_event(
             "MACHINE_PROGRAM_ARMED", machine,
-            f"programmateur armé (prête pour {ready_by or '—'}, pas avant {start_after or '—'}) : prise coupée jusqu'au créneau du planificateur.",
+            f"programme confirmé : départ {mdef.hhmm(mdef.parse_iso(program.get('start_at')))}, "
+            f"fin {mdef.hhmm(mdef.parse_iso(program.get('end_at')))} (durée {program.get('duration_min')} min)"
+            + (" — l'heure demandée ne peut plus être tenue" if program.get("late") else "")
+            + " ; prise coupée jusqu'au départ.",
         )
         await self._async_save()
         await self.async_reconcile_machines()

@@ -182,7 +182,7 @@ Actif seulement en tarif **bi-horaire** (structure HP/HC, hors dynamique). Il co
 
 > Sources : `domain/loads/machine_deferred.py` (décisions pures), `domain/engine/runtime_rules.py` (`machine_socket_action`, `socket_should_be_on`), `runtime/coordinator.py` (`async_guard_machine_starts`, `_async_check_deferred`, `async_program_machine`, `async_cancel_machine_program`, `_planning_machines`, `machine_deferred_view`). Tests : `tests/test_demarrage_differe.py`.
 
-**Changement de comportement voulu** : le lave-linge a `socket_always_on` par défaut (option « Prise toujours alimentée »). Sans l'option, la réconciliation du §3 est **inchangée** (paramètres `always_on`, `pending`, `released` à leur défaut).
+**Changement de comportement voulu** : toutes les machines (lave-linge, sèche-linge, lave-vaisselle ; jamais le boiler) ont `socket_always_on` par défaut depuis la 1.7.714 (option « Prise toujours alimentée » ; avant : lave-linge seul). Programmateur 1.7.714 : activé (`enabled`) + confirmé requis ; `build_program(..., duration_minutes)` calcule `start_at = fin − durée` (bornée par « pas avant » et `now`), `program_release` rallume à `start_at` (`HEURE_PROGRAMMEE`), `run_update` efface le brouillon à la fin du cycle. Sans l'option, la réconciliation du §3 est **inchangée** (paramètres `always_on`, `pending`, `released` à leur défaut).
 
 | Situation | Règle |
 |---|---|
@@ -193,6 +193,8 @@ Actif seulement en tarif **bi-horaire** (structure HP/HC, hors dynamique). Il co
 | appel utilisateur (`async_user_start_machine`) | attente levée, cycle protégé, grâce de 15 min |
 
 **Programmateur** : `ready_by` (prête pour) et `start_after` (pas avant) deviennent des dates réelles. `ready_by` est transmis aux planificateurs comme `deadline`, `start_after` comme `available_from` (seulement s'il tombe aujourd'hui). Libération : avant `start_after` → attente ; à partir de `ready_by − durée effective du cycle` → libération forcée (même hors plage / tarif défavorable) ; sinon créneau favorable ; au bout de 36 h → programme expiré. Le minuteur d'une minute (`_on_machine_mode_check`) et les changements de plan déclenchent la réconciliation. Refusé pendant un cycle, régulation arrêtée ou mode Manuel. État persistant : `machine_deferred` du stockage.
+
+**Configurateur (1.7.714)** : les dashboards 1.9.0 lisent les entités `time` / boutons du programmateur (rôles `machines.<id>.program_*`) et l'attribut `deferred` de chaque machine des plans ; ils ne calculent rien.
 
 **Limites** : la machine doit reprendre seule après une coupure de courant (ou être relancée) ; le garde-fou n'agit qu'à la trame suivant le changement du capteur de puissance ; l'état de la prise est lu côté Home Assistant, non vérifié par une mesure ; le coordinateur n'est pas exécutable sans Home Assistant dans l'environnement de test (seules les règles pures sont testées).
 

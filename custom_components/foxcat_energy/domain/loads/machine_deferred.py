@@ -29,11 +29,14 @@ START_GRACE = timedelta(minutes=15)
 GUARD_MAX_AGE_S = 120.0
 #: Un programme jamais libéré par le planificateur expire (la machine est alors rendue).
 PROGRAM_MAX = timedelta(hours=36)
+#: Après la libération d'un programme, si aucun cycle n'apparaît, le suivi s'arrête (et les heures saisies sont effacées).
+RUN_NO_CYCLE_MAX = timedelta(hours=3)
 
 RELEASE_USER = "UTILISATEUR"
 RELEASE_FAVORABLE = "CRENEAU_FAVORABLE"
 RELEASE_DEADLINE = "ECHEANCE"
 RELEASE_EXPIRED = "PROGRAMME_EXPIRE"
+RELEASE_SCHEDULED = "HEURE_PROGRAMMEE"
 HOLD_WAIT_TIME = "ATTENTE_HEURE"
 HOLD_WAIT_SLOT = "ATTENTE_CRENEAU"
 
@@ -72,17 +75,50 @@ def parse_iso(raw: Any) -> datetime | None:
         return None
 
 
-def build_program(ready_by: Any, start_after: Any, now: datetime) -> dict[str, Any] | None:
-    """Programme absolu : heures résolues en dates réelles. ``None`` si aucune heure lisible n'est donnée."""
+def build_program(
+    ready_by: Any, start_after: Any, now: datetime, duration_minutes: float | None = None
+) -> dict[str, Any] | None:
+    """Programme absolu : heures résolues en dates réelles. ``None`` si aucune heure n'est lisible.
+
+    Avec ``duration_minutes`` (durée du cycle de la machine, appris ou saisi), le départ est calculé pour que la
+    machine **termine à l'heure demandée** : ``départ = prête pour − durée`` (jamais avant « pas avant », jamais dans
+    le passé). Sans « prête pour », le départ est « pas avant » et la fin en découle. ``late`` indique que l'heure
+    demandée ne peut plus être tenue (la fin calculée la dépasse).
+    """
     # « Pas avant HH:MM » et « prête pour HH:MM » : prochaine occurrence ; la prête-pour suit toujours le « pas avant ».
-    start_at = next_occurrence(start_after, now)
-    ready_at = next_occurrence(ready_by, now, after=start_at or now)
-    if start_at is None and ready_at is None:
+    start_after_at = next_occurrence(start_after, now)
+    ready_at = next_occurrence(ready_by, now, after=start_after_at or now)
+    if start_after_at is None and ready_at is None:
         return None
-    return {
+    program: dict[str, Any] = {
         "armed_at": now.isoformat(),
-        "start_after_at": start_at.isoformat() if start_at else None,
+        "start_after_at": start_after_at.isoformat() if start_after_at else None,
         "ready_by_at": ready_at.isoformat() if ready_at else None,
+    }
+    if duration_minutes is not None:
+        duration = timedelta(minutes=max(float(duration_minutes), 1.0))
+        start_at = (ready_at - duration) if ready_at else start_after_at
+        if start_after_at is not None and start_at < start_after_at:
+            start_at = start_after_at
+        start_at = max(start_at, now)
+        end_at = start_at + duration
+        program.update({
+            "start_at": start_at.isoformat(),
+            "end_at": end_at.isoformat(),
+            "duration_min": round(duration.total_seconds() / 60.0, 1),
+            "late": bool(ready_at is not None and end_at > ready_at + timedelta(minutes=1)),
+        })
+    return program
+
+
+def plan_override(program: dict[str, Any] | None) -> dict[str, Any]:
+    """Départ et fin programmés, à afficher dans le planificateur (vide si le programme n'a pas d'heure de départ)."""
+    if not program or not program.get("start_at") or not program.get("end_at"):
+        return {}
+    return {
+        "planned_start": program["start_at"],
+        "planned_end": program["end_at"],
+        "segments": [{"start": program["start_at"], "end": program["end_at"]}],
     }
 
 
@@ -98,7 +134,7 @@ def planner_overrides(program: dict[str, Any] | None, now: datetime) -> dict[str
     ready = parse_iso(program.get("ready_by_at"))
     if ready is not None:
         result["deadline"] = hhmm(ready)
-    start = parse_iso(program.get("start_after_at"))
+    start = parse_iso(program.get("start_at") or program.get("start_after_at"))
     if start is not None and start.date() == now.date() and start > now:
         result["available_from"] = hhmm(start)
     return result
@@ -120,6 +156,10 @@ def program_release(
     armed = parse_iso(program.get("armed_at"))
     if armed is not None and now - armed >= PROGRAM_MAX:
         return True, RELEASE_EXPIRED
+    scheduled = parse_iso(program.get("start_at"))
+    if scheduled is not None:
+        # Départ calculé avec la durée de la machine : la prise est rallumée à cette heure précise.
+        return (True, RELEASE_SCHEDULED) if now >= scheduled else (False, HOLD_WAIT_TIME)
     start = parse_iso(program.get("start_after_at"))
     if start is not None and now < start:
         return False, HOLD_WAIT_TIME
@@ -179,3 +219,18 @@ def pending_release(
     if program:
         return program_release(program, now, favorable=favorable, duration_minutes=duration_minutes)
     return (True, RELEASE_FAVORABLE) if favorable else (False, HOLD_WAIT_SLOT)
+
+
+def run_update(run: dict[str, Any] | None, protected: bool, now: datetime) -> tuple[dict[str, Any] | None, bool]:
+    """Suivi d'un programme libéré : ``(run, terminé)``. Terminé quand le cycle lancé est fini, ou faute de cycle
+    dans les ``RUN_NO_CYCLE_MAX``. Le coordinateur efface alors les heures saisies pour recommencer."""
+    if not run:
+        return None, False
+    if protected:
+        return {**run, "seen_cycle": True}, False
+    if run.get("seen_cycle"):
+        return None, True
+    released = parse_iso(run.get("released_at"))
+    if released is not None and now - released >= RUN_NO_CYCLE_MAX:
+        return None, True
+    return run, False

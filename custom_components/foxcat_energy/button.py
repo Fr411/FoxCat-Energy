@@ -135,7 +135,7 @@ async def async_setup_entry(
             FoxCatActionButton(
                 coordinator,
                 f"machine_{safe_key}_programmateur_armer",
-                f"Programmateur {machine.name} · armer",
+                f"Programmateur {machine.name} · confirmer",
                 "mdi:timer-play-outline",
                 "user_functions",
                 "machine_program_arm",

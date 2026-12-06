@@ -246,6 +246,22 @@ _config("machines.dryer.switch", "Machines", CONF_DRYER_SOCKET, "switch.seche_li
 _config("machines.dryer.cycle", "Machines", CONF_DRYER_CYCLE, "input_boolean.seche_linge_en_cours")
 _config("machines.dishwasher.switch", "Machines", CONF_DISHWASHER_SOCKET, "switch.lave_vaisselle_prise_1")
 _config("machines.dishwasher.cycle", "Machines", CONF_DISHWASHER_CYCLE, "input_boolean.lave_vaisselle_en_cours")
+# Programmateur de démarrage différé (1.7.714) : heures saisies et boutons, lus par les dashboards.
+_native("machines.washer.program_ready_by", "Machines", "machine_washer_programmateur_ready_by")
+_native("machines.washer.program_start_after", "Machines", "machine_washer_programmateur_start_after")
+_native("machines.washer.program_arm", "Machines", "machine_washer_programmateur_armer")
+_native("machines.washer.program_cancel", "Machines", "machine_washer_programmateur_annuler")
+_native("machines.washer.program_enabled", "Machines", "machine_washer_programmateur_actif")
+_native("machines.dryer.program_ready_by", "Machines", "machine_dryer_programmateur_ready_by")
+_native("machines.dryer.program_start_after", "Machines", "machine_dryer_programmateur_start_after")
+_native("machines.dryer.program_arm", "Machines", "machine_dryer_programmateur_armer")
+_native("machines.dryer.program_cancel", "Machines", "machine_dryer_programmateur_annuler")
+_native("machines.dryer.program_enabled", "Machines", "machine_dryer_programmateur_actif")
+_native("machines.dishwasher.program_ready_by", "Machines", "machine_dishwasher_programmateur_ready_by")
+_native("machines.dishwasher.program_start_after", "Machines", "machine_dishwasher_programmateur_start_after")
+_native("machines.dishwasher.program_arm", "Machines", "machine_dishwasher_programmateur_armer")
+_native("machines.dishwasher.program_cancel", "Machines", "machine_dishwasher_programmateur_annuler")
+_native("machines.dishwasher.program_enabled", "Machines", "machine_dishwasher_programmateur_actif")
 _native("machines.window", "Machines", "fenetre_machines")
 _native("machines.protected", "Machines", "machine_protegee_active")
 
@@ -654,6 +670,14 @@ def resolve_registry(
                 resolved[f"machines.{machine.machine_id}.user_start"] = native[start_key]
             if native.get(stop_key):
                 resolved[f"machines.{machine.machine_id}.user_stop"] = native[stop_key]
+            for role, suffix in (
+                ("program_ready_by", "programmateur_ready_by"), ("program_start_after", "programmateur_start_after"),
+                ("program_arm", "programmateur_armer"), ("program_cancel", "programmateur_annuler"),
+                ("program_enabled", "programmateur_actif"),
+            ):
+                program_key = f"machine_{safe_key}_{suffix}"
+                if native.get(program_key):
+                    resolved[f"machines.{machine.machine_id}.{role}"] = native[program_key]
             day_ahead_key = f"day_ahead_{safe_key}_plan"
             if native.get(day_ahead_key):
                 resolved[f"machines.{machine.machine_id}.day_ahead_plan"] = native[day_ahead_key]

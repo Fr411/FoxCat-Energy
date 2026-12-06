@@ -10215,7 +10215,7 @@ views:
               return `<div style="display:grid;grid-template-columns:16px 168px 1fr 150px 120px;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #131a26;font-size:13px">
                 <span style="width:8px;height:8px;border-radius:50%;background:${l.color}"></span>
                 <span><b style="font-weight:600">${l.rank}&#160;&#160;${esc(l.name)}</b><br><span style="font-size:11px;color:${d[1]}">${esc(d[0])}</span></span>
-                <span style="font-size:12px;color:#8fa6bf;line-height:1.4">${esc(l.reason || '')}${lr ? `<br><span style="color:${lr.learned ? '#a78bfa' : '#6b7a90'}">${esc(lr.text)}</span>` : ''}${sav ? ` <span style="color:#34d399">· économie ${fmtE(sav)}</span>` : ''}</span>
+                <span style="font-size:12px;color:#8fa6bf;line-height:1.4">${esc(l.reason || '')}${(() => { const d = (l.m || {}).deferred; if (!d || !d.pending) return ''; const why = d.reason === 'PROGRAMME' ? ('Programme' + (d.ready_by ? ' · terminée pour ' + esc(d.ready_by) : '') + (d.start_after ? ' · pas avant ' + esc(d.start_after) : '') + (d.planned_start && d.planned_end ? ' · départ ' + new Date(d.planned_start).toLocaleTimeString('fr-BE', {hour: '2-digit', minute: '2-digit'}) + ' → fin ' + new Date(d.planned_end).toLocaleTimeString('fr-BE', {hour: '2-digit', minute: '2-digit'}) : '')) : 'Démarrage hors heure coupé : prise rallumée à la prochaine fenêtre disponible'; return '<br><span style="color:#fbbf24">⏳ ' + why + '</span>'; })()}${lr ? `<br><span style="color:${lr.learned ? '#a78bfa' : '#6b7a90'}">${esc(lr.text)}</span>` : ''}${sav ? ` <span style="color:#34d399">· économie ${fmtE(sav)}</span>` : ''}</span>
                 <span style="font-variant-numeric:tabular-nums">${when}</span>
                 <span style="text-align:right;font-variant-numeric:tabular-nums;color:${l.color}">${cd}</span></div>`;
             }).join('');
@@ -10298,6 +10298,91 @@ views:
               ${row('🌡', 'Chauffage', heating)}
               <div style="margin-top:12px;padding-top:10px;border-top:1px solid #131a26;font-size:11.5px;color:#6b7a90;line-height:1.5">${relTxt}<br>Ces conseils n'agissent sur aucun équipement, sauf le report du boiler si vous l'avez activé. Le planificateur ci-dessus reste la seule source des départs.</div></div>`;
           ]]]
+    - type: entities
+      title: Programmateur des machines
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - type: section
+        label: "1) Activez le programmateur. 2) Saisissez « Terminée pour ». 3) Confirmez : le départ est calculé avec la durée de la machine pour finir à l'heure dite (visible dans le planificateur). Les heures s'effacent à la fin du cycle. Sans programme, la prise reste alimentée ; un démarrage hors fenêtre la coupe jusqu'à la prochaine fenêtre."
+      - type: section
+        label: Lave-linge
+      - entity: [[foxcat:machines.washer.program_enabled]]
+        name: Programmateur activé
+      - entity: [[foxcat:machines.washer.program_ready_by]]
+        name: Terminée pour (heure de fin souhaitée)
+      - entity: [[foxcat:machines.washer.program_start_after]]
+        name: Pas de départ avant (facultatif)
+      - type: buttons
+        entities:
+        - entity: [[foxcat:machines.washer.program_arm]]
+          name: Confirmer
+          icon: mdi:timer-play-outline
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: [[foxcat:machines.washer.program_arm]]
+        - entity: [[foxcat:machines.washer.program_cancel]]
+          name: Annuler
+          icon: mdi:timer-off-outline
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: [[foxcat:machines.washer.program_cancel]]
+      - type: section
+        label: Sèche-linge
+      - entity: [[foxcat:machines.dryer.program_enabled]]
+        name: Programmateur activé
+      - entity: [[foxcat:machines.dryer.program_ready_by]]
+        name: Terminée pour (heure de fin souhaitée)
+      - entity: [[foxcat:machines.dryer.program_start_after]]
+        name: Pas de départ avant (facultatif)
+      - type: buttons
+        entities:
+        - entity: [[foxcat:machines.dryer.program_arm]]
+          name: Confirmer
+          icon: mdi:timer-play-outline
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: [[foxcat:machines.dryer.program_arm]]
+        - entity: [[foxcat:machines.dryer.program_cancel]]
+          name: Annuler
+          icon: mdi:timer-off-outline
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: [[foxcat:machines.dryer.program_cancel]]
+      - type: section
+        label: Lave-vaisselle
+      - entity: [[foxcat:machines.dishwasher.program_enabled]]
+        name: Programmateur activé
+      - entity: [[foxcat:machines.dishwasher.program_ready_by]]
+        name: Terminée pour (heure de fin souhaitée)
+      - entity: [[foxcat:machines.dishwasher.program_start_after]]
+        name: Pas de départ avant (facultatif)
+      - type: buttons
+        entities:
+        - entity: [[foxcat:machines.dishwasher.program_arm]]
+          name: Confirmer
+          icon: mdi:timer-play-outline
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: [[foxcat:machines.dishwasher.program_arm]]
+        - entity: [[foxcat:machines.dishwasher.program_cancel]]
+          name: Annuler
+          icon: mdi:timer-off-outline
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: [[foxcat:machines.dishwasher.program_cancel]]
     - type: entities
       title: Réglages des planificateurs
       show_header_toggle: false
