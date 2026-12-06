@@ -1,5 +1,9 @@
 # Changelog — FoxCat Energy V1.7.713
 
+## Outils (sans changement de version)
+
+- **Release : notes tirées du CHANGELOG.** Le workflow « Publier une release » (Actions → Run workflow, version vide = suivante de la série V1.7.N) ajoute désormais en tête des notes la section du `CHANGELOG.md` correspondant au tag (`tools/release_notes.py`) ; si la section manque, les notes précédentes sont conservées à l'identique. Test : `tests/test_release_notes.py`. **Non vérifié** : l'exécution du workflow sur GitHub.
+
 ## V1.7.713
 
 - **Changement de comportement — lave-linge : prise toujours alimentée, coupée sur démarrage hors heure.** Nouvelle option par machine « Prise toujours alimentée (coupée sur démarrage hors heure) » (`socket_always_on`), **activée par défaut pour le lave-linge** (désactivée pour toute autre machine : comportement inchangé). **Avant** : la prise du lave-linge n'était allumée que dans une plage ouverte avec départ autorisé. **Maintenant** : la prise reste allumée ; si un démarrage est détecté hors heure (plage fermée ou tarif défavorable), FoxCat coupe la prise, annule le démarrage et met la machine « en attente » ; la prise est rallumée à la prochaine heure creuse / au créneau du planificateur, ou sur appel de l'utilisateur (« Démarrage utilisateur »). Un cycle déjà commencé n'est jamais coupé ; 15 min de grâce après un rallumage ; aucune coupure en mode Backup, hors gestion Automatique, régulation arrêtée ou mode Manuel. Retour arrière : décocher l'option (repli identique à 1.7.712). Règles pures : `domain/loads/machine_deferred.py`, `machine_socket_action` (nouveaux paramètres `always_on`, `pending`, `released`, valeurs par défaut = ancien comportement).

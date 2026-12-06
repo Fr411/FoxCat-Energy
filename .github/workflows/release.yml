@@ -75,6 +75,10 @@ jobs:
             echo "Détail des changements : [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md) · [JOURNAL_VERSIONS.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/JOURNAL_VERSIONS.md)"
             echo
           } > notes.md
+          # Ajout (sans rien retirer) : la section du CHANGELOG pour cette version, si elle existe.
+          if python3 tools/release_notes.py "$VERSION" > changelog_section.md; then
+            { cat changelog_section.md; echo; cat notes.md; } > notes_full.md && mv notes_full.md notes.md
+          fi
 
       - name: Créer le tag et la release
         env:
