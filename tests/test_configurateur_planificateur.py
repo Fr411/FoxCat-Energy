@@ -16,14 +16,18 @@ class Configurateur(unittest.TestCase):
     def test_cartes_et_roles_dans_les_deux_dashboards(self):
         for name in ("dashboard_v1.9.0.yaml", "dashboard_mobile_v1.9.0.yaml"):
             text = (VERSIONS / name).read_text(encoding="utf-8")
-            self.assertIn("title: Programmateur des machines", text, name)
+            self.assertIn("Programmateur des machines", text, name)  # carte au thème des autres panneaux (1.7.715)
             self.assertIn("title: Réglages des planificateurs", text, name)  # carte existante conservée
             for machine in MACHINES:
                 for role in ROLES:
                     self.assertIn(f"[[foxcat:machines.{machine}.{role}]]", text, (name, machine, role))
             self.assertIn("d.reason === 'PROGRAMME'", text, name)
             self.assertIn("name: Confirmer", text, name)
-            self.assertIn("name: Programmateur activé", text, name)
+            self.assertIn("name: Annuler", text, name)
+            self.assertIn("Terminée pour", text, name)
+            self.assertIn("Pas de départ avant", text, name)
+            self.assertIn("mdi:timer-cog-outline", text, name)
+            self.assertNotIn("color: #", text.split("Programmateur des machines", 1)[1].split("Réglages des planificateurs", 1)[0].replace("color:#", ""), name)
 
     def test_roles_du_registre_correspondent_aux_entites(self):
         registry = (COMPONENT / "runtime" / "registry.py").read_text(encoding="utf-8")

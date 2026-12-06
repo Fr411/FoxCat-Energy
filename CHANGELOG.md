@@ -1,4 +1,8 @@
-# Changelog — FoxCat Energy V1.7.714
+# Changelog — FoxCat Energy V1.7.715
+
+## V1.7.715
+
+- **Dashboards 1.9.0 (tablette et mobile) : carte « Programmateur des machines » refaite dans le thème des autres panneaux.** Même fond dégradé, mêmes bordures et mêmes tuiles que les cartes machines : en-tête avec les trois étapes, puis un bloc par machine (icône de la machine, résumé « Terminée pour HH:MM · pas avant HH:MM », interrupteur Programmateur ON/OFF, deux tuiles d'heure qui ouvrent le sélecteur d'heure, boutons Confirmer et Annuler). Aucune entité ni aucun rôle changé, aucun calcul ajouté (LOI 2) ; la carte « Réglages des planificateurs » est conservée. Test mis à jour : `tests/test_configurateur_planificateur.py` (la carte n'est plus une carte `entities`). **Non vérifié** : rendu réel dans Home Assistant (aperçu des blocs HTML seulement, hors icônes) ; régénérer le dashboard après mise à jour.
 
 ## V1.7.714
 

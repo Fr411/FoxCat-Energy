@@ -4,6 +4,7 @@ Une ligne par version : version, date, résumé en une phrase, lien vers la pull
 
 | Version | Date | Résumé | Pull request |
 |---|---|---|---|
+| 1.7.715 | 2026-12-06 | Carte « Programmateur des machines » refaite dans le thème des autres panneaux (dashboards 1.9.0 tablette et mobile). | — |
 | 1.7.714 | 2026-12-06 | Configurateur du programmateur dans la vue Planificateur des dashboards 1.9.0 ; toutes les prises de machines toujours alimentées ; programmateur activable + confirmation, départ calculé sur la durée du cycle, valeurs effacées en fin de programme (changement de comportement). | [#106](https://github.com/Fr411/FoxCat-Energy/pull/106) |
 | 1.7.713 | 2026-12-06 | Lave-linge : prise toujours alimentée, coupée sur démarrage hors heure, rallumée à l'heure creuse ou sur appel ; programmateur de démarrage différé relié au planificateur. | [#104](https://github.com/Fr411/FoxCat-Energy/pull/104) |
 | 1.7.712 | 2026-12-03 | Lois de non-régression et de séparation moteur / visualisation (`CLAUDE-IA.md`) ; moteur sans dépendance au dashboard ; durée de cycle saisie comparée à la durée apprise. | [#102](https://github.com/Fr411/FoxCat-Energy/pull/102) |

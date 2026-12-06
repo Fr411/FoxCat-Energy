@@ -10298,91 +10298,640 @@ views:
               ${row('🌡', 'Chauffage', heating)}
               <div style="margin-top:12px;padding-top:10px;border-top:1px solid #131a26;font-size:11.5px;color:#6b7a90;line-height:1.5">${relTxt}<br>Ces conseils n'agissent sur aucun équipement, sauf le report du boiler si vous l'avez activé. Le planificateur ci-dessus reste la seule source des départs.</div></div>`;
           ]]]
-    - type: entities
-      title: Programmateur des machines
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - type: section
-        label: "1) Activez le programmateur. 2) Saisissez « Terminée pour ». 3) Confirmez : le départ est calculé avec la durée de la machine pour finir à l'heure dite (visible dans le planificateur). Les heures s'effacent à la fin du cycle. Sans programme, la prise reste alimentée ; un démarrage hors fenêtre la coupe jusqu'à la prochaine fenêtre."
-      - type: section
-        label: Lave-linge
-      - entity: [[foxcat:machines.washer.program_enabled]]
-        name: Programmateur activé
-      - entity: [[foxcat:machines.washer.program_ready_by]]
-        name: Terminée pour (heure de fin souhaitée)
-      - entity: [[foxcat:machines.washer.program_start_after]]
-        name: Pas de départ avant (facultatif)
-      - type: buttons
-        entities:
-        - entity: [[foxcat:machines.washer.program_arm]]
-          name: Confirmer
-          icon: mdi:timer-play-outline
-          tap_action:
-            action: call-service
-            service: button.press
-            target:
-              entity_id: [[foxcat:machines.washer.program_arm]]
-        - entity: [[foxcat:machines.washer.program_cancel]]
-          name: Annuler
-          icon: mdi:timer-off-outline
-          tap_action:
-            action: call-service
-            service: button.press
-            target:
-              entity_id: [[foxcat:machines.washer.program_cancel]]
-      - type: section
-        label: Sèche-linge
-      - entity: [[foxcat:machines.dryer.program_enabled]]
-        name: Programmateur activé
-      - entity: [[foxcat:machines.dryer.program_ready_by]]
-        name: Terminée pour (heure de fin souhaitée)
-      - entity: [[foxcat:machines.dryer.program_start_after]]
-        name: Pas de départ avant (facultatif)
-      - type: buttons
-        entities:
-        - entity: [[foxcat:machines.dryer.program_arm]]
-          name: Confirmer
-          icon: mdi:timer-play-outline
-          tap_action:
-            action: call-service
-            service: button.press
-            target:
-              entity_id: [[foxcat:machines.dryer.program_arm]]
-        - entity: [[foxcat:machines.dryer.program_cancel]]
-          name: Annuler
-          icon: mdi:timer-off-outline
-          tap_action:
-            action: call-service
-            service: button.press
-            target:
-              entity_id: [[foxcat:machines.dryer.program_cancel]]
-      - type: section
-        label: Lave-vaisselle
-      - entity: [[foxcat:machines.dishwasher.program_enabled]]
-        name: Programmateur activé
-      - entity: [[foxcat:machines.dishwasher.program_ready_by]]
-        name: Terminée pour (heure de fin souhaitée)
-      - entity: [[foxcat:machines.dishwasher.program_start_after]]
-        name: Pas de départ avant (facultatif)
-      - type: buttons
-        entities:
-        - entity: [[foxcat:machines.dishwasher.program_arm]]
-          name: Confirmer
-          icon: mdi:timer-play-outline
-          tap_action:
-            action: call-service
-            service: button.press
-            target:
-              entity_id: [[foxcat:machines.dishwasher.program_arm]]
-        - entity: [[foxcat:machines.dishwasher.program_cancel]]
-          name: Annuler
-          icon: mdi:timer-off-outline
-          tap_action:
-            action: call-service
-            service: button.press
-            target:
-              entity_id: [[foxcat:machines.dishwasher.program_cancel]]
+    - type: vertical-stack
+      cards:
+      - type: custom:button-card
+        show_name: false
+        show_icon: false
+        show_state: false
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        styles:
+          card:
+          - padding: 0
+          - border-radius: 20px 20px 0 0
+          - overflow: hidden
+          - color: '#e8f1fb'
+          - background: 'radial-gradient(circle at 3% 0%, rgba(255,120,20,0.12), transparent 30%), radial-gradient(circle at 95% 10%, rgba(0,210,255,0.10), transparent 30%), linear-gradient(135deg, #080d16 0%, #0a1420 48%, #071827 100%)'
+          - border: 1px solid rgba(255,255,255,0.08)
+          - border-bottom: none
+          - box-shadow: none
+          grid:
+          - grid-template-areas: '"c"'
+          - grid-template-columns: 1fr
+          custom_fields:
+            c:
+            - width: 100%
+            - text-align: left
+        custom_fields:
+          c: |
+            [[[
+              const step = (n, t) => `<div style="flex:1;min-width:150px;display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)"><span style="flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#0a1420;background:linear-gradient(135deg,#ff922b,#19d8ff)">${n}</span><span style="font-size:12px;color:#c7d6e6;line-height:1.35">${t}</span></div>`;
+              return `<div style="padding:16px 18px 14px;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;text-align:left;box-sizing:border-box">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(255,126,25,.15),rgba(0,211,255,.12));border:1px solid rgba(255,255,255,.10);box-shadow:-5px 0 20px rgba(255,110,15,.12),5px 0 20px rgba(0,210,255,.12)"><ha-icon icon="mdi:timer-cog-outline" style="--mdc-icon-size:22px;color:#ff922b"></ha-icon></div>
+                  <div style="min-width:0"><div style="font-size:17px;font-weight:800;color:#f8fafc">Programmateur des machines</div>
+                  <div style="font-size:12px;color:#8fa6bf;margin-top:2px">Le départ est calculé avec la durée du cycle pour finir à l'heure dite</div></div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${step(1, 'Activez le programmateur')}${step(2, 'Réglez « Terminée pour »')}${step(3, 'Confirmez : départ et fin apparaissent dans le planificateur')}</div>
+                <div style="margin-top:10px;font-size:11.5px;color:#6b7a90;line-height:1.5">Les heures s'effacent à la fin du cycle. Sans programme, la prise reste alimentée ; un démarrage hors fenêtre la coupe jusqu'à la prochaine fenêtre.</div>
+              </div>`;
+            ]]]
+      - type: custom:button-card
+        show_name: false
+        show_icon: false
+        show_state: false
+        triggers_update:
+        - [[foxcat:machines.washer.program_enabled]]
+        - [[foxcat:machines.washer.program_ready_by]]
+        - [[foxcat:machines.washer.program_start_after]]
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        styles:
+          card:
+          - padding: 14px 18px 16px
+          - border-radius: 0
+          - overflow: hidden
+          - color: '#e8f1fb'
+          - background: 'radial-gradient(circle at 3% 0%, rgba(255,120,20,0.12), transparent 30%), radial-gradient(circle at 95% 10%, rgba(0,210,255,0.10), transparent 30%), linear-gradient(135deg, #080d16 0%, #0a1420 48%, #071827 100%)'
+          - border: 1px solid rgba(255,255,255,0.08)
+          - border-top: 1px solid rgba(255,255,255,0.06)
+          - box-shadow: none
+          grid:
+          - grid-template-areas: '"info" "tog" "times" "btns"'
+          - grid-template-columns: 1fr
+          - row-gap: 10px
+          custom_fields:
+            info:
+            - min-width: '0'
+        custom_fields:
+          info: |
+            [[[
+              const en = states['[[foxcat:machines.washer.program_enabled]]']?.state === 'on';
+              const hm = (id) => { const s = states[id]?.state; return s && !['unknown','unavailable',''].includes(s) ? String(s).slice(0,5) : null; };
+              const rb = hm('[[foxcat:machines.washer.program_ready_by]]'), sa = hm('[[foxcat:machines.washer.program_start_after]]');
+              const sub = rb ? `Terminée pour <b style="color:#e2e8f0">${rb}</b>${sa ? ` · pas avant <b style="color:#e2e8f0">${sa}</b>` : ''}` : (sa ? `Pas avant <b style="color:#e2e8f0">${sa}</b>` : 'Aucune heure saisie');
+              return `<div style="display:flex;align-items:center;gap:12px;min-width:0;font-family:'Inter','Segoe UI',system-ui,sans-serif;text-align:left">
+                <div style="flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,#60a5fa ${en ? 22 : 9}%,transparent);border:1px solid color-mix(in srgb,#60a5fa ${en ? 55 : 20}%,transparent);box-shadow:${en ? '0 0 18px color-mix(in srgb,#60a5fa 35%,transparent)' : 'none'}"><ha-icon icon="mdi:washing-machine" style="--mdc-icon-size:22px;color:#60a5fa;display:inline-flex;opacity:${en ? 1 : .7}"></ha-icon></div>
+                <div style="min-width:0"><div style="font-size:15px;font-weight:800;color:#f8fafc">Lave-linge</div>
+                <div style="margin-top:3px;font-size:11.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>
+              </div>`;
+            ]]]
+          tog:
+            card:
+              type: grid
+              columns: 1
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.washer.program_enabled]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: toggle
+                styles:
+                  card:
+                  - padding: 12px 14px
+                  - border-radius: 16px
+                  - box-shadow: none
+                  - border: '[[[ return ''1px solid '' + (entity && entity.state === ''on'' ? ''#60a5fa66'' : ''rgba(255,255,255,.08)'') ]]]'
+                  - background: '[[[ return entity && entity.state === ''on'' ? ''linear-gradient(135deg,#60a5fa26,#60a5fa0a)'' : ''rgba(255,255,255,.03)'' ]]]'
+                  grid:
+                  - grid-template-areas: '"i n s"'
+                  - grid-template-columns: auto 1fr auto
+                  - column-gap: 12px
+                  - align-items: center
+                custom_fields:
+                  i: '[[[ const on = entity && entity.state === ''on''; return `<ha-icon icon="mdi:timer-cog-outline" style="--mdc-icon-size:22px;color:${on ? ''#60a5fa'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ const on = entity && entity.state === ''on''; return `<div style="font-size:13px;font-weight:800;color:#f1f5f9;text-align:left">Programmateur</div><div style="font-size:10.5px;color:#64748b;text-align:left;margin-top:2px">${on ? ''Les heures ci-dessous sont prises en compte après confirmation'' : ''Désactivé : aucun programme ne démarre''}</div>`; ]]]'
+                  s: '[[[ const on = entity && entity.state === ''on''; return `<span style="padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.1em;color:${on ? ''#60a5fa'' : ''#64748b''};background:${on ? ''#60a5fa1f'' : ''rgba(255,255,255,.05)''}">${on ? ''ON'' : ''OFF''}</span>`; ]]]'
+          times:
+            card:
+              type: grid
+              columns: 2
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.washer.program_ready_by]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                styles:
+                  card:
+                  - padding: 10px 12px
+                  - border-radius: 14px
+                  - box-shadow: none
+                  - border: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return ''1px solid '' + (set ? ''#60a5fa66'' : ''rgba(255,255,255,.08)''); ]]]'
+                  - background: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return set ? ''linear-gradient(135deg,#60a5fa26,#60a5fa0a)'' : ''rgba(255,255,255,.03)''; ]]]'
+                  grid:
+                  - grid-template-areas: '"i n" "i v"'
+                  - grid-template-columns: auto 1fr
+                  - column-gap: 10px
+                  - align-items: center
+                  custom_fields:
+                    n:
+                    - justify-self: start
+                    v:
+                    - justify-self: start
+                custom_fields:
+                  i: '[[[ const set = entity && /^\d\d:\d\d/.test(entity.state); return `<ha-icon icon="mdi:clock-check-outline" style="--mdc-icon-size:22px;color:${set ? ''#60a5fa'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ return `<div style="font-size:11px;font-weight:700;color:#9bb3cc;text-align:left">Terminée pour</div>`; ]]]'
+                  v: '[[[ const s = entity ? String(entity.state) : ''''; const set = /^\d\d:\d\d/.test(s); return `<div style="font-family:''JetBrains Mono'',''SF Mono'',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;text-align:left;color:${set ? ''#f1f5f9'' : ''#64748b''}">${set ? s.slice(0,5) : ''-- : --''}</div>`; ]]]'
+              - type: custom:button-card
+                entity: '[[foxcat:machines.washer.program_start_after]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                styles:
+                  card:
+                  - padding: 10px 12px
+                  - border-radius: 14px
+                  - box-shadow: none
+                  - border: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return ''1px solid '' + (set ? ''#60a5fa66'' : ''rgba(255,255,255,.08)''); ]]]'
+                  - background: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return set ? ''linear-gradient(135deg,#60a5fa26,#60a5fa0a)'' : ''rgba(255,255,255,.03)''; ]]]'
+                  grid:
+                  - grid-template-areas: '"i n" "i v"'
+                  - grid-template-columns: auto 1fr
+                  - column-gap: 10px
+                  - align-items: center
+                  custom_fields:
+                    n:
+                    - justify-self: start
+                    v:
+                    - justify-self: start
+                custom_fields:
+                  i: '[[[ const set = entity && /^\d\d:\d\d/.test(entity.state); return `<ha-icon icon="mdi:clock-start" style="--mdc-icon-size:22px;color:${set ? ''#60a5fa'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ return `<div style="font-size:11px;font-weight:700;color:#9bb3cc;text-align:left">Pas de départ avant</div>`; ]]]'
+                  v: '[[[ const s = entity ? String(entity.state) : ''''; const set = /^\d\d:\d\d/.test(s); return `<div style="font-family:''JetBrains Mono'',''SF Mono'',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;text-align:left;color:${set ? ''#f1f5f9'' : ''#64748b''}">${set ? s.slice(0,5) : ''-- : --''}</div>`; ]]]'
+          btns:
+            card:
+              type: grid
+              columns: 2
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.washer.program_arm]]'
+                name: Confirmer
+                icon: mdi:timer-play-outline
+                show_state: false
+                tap_action:
+                  action: call-service
+                  service: button.press
+                  target:
+                    entity_id: '[[foxcat:machines.washer.program_arm]]'
+                styles:
+                  card:
+                  - padding: 12px 6px
+                  - border-radius: 12px
+                  - box-shadow: none
+                  - background: '#34d3991a'
+                  - border: '1px solid #34d39966'
+                  - color: '#e8f1fb'
+                  icon:
+                  - width: 22px
+                  - color: '#34d399'
+                  name:
+                  - font-size: 12px
+                  - font-weight: '800'
+                  - letter-spacing: .06em
+                  - text-transform: uppercase
+                  - color: '#34d399'
+
+              - type: custom:button-card
+                entity: '[[foxcat:machines.washer.program_cancel]]'
+                name: Annuler
+                icon: mdi:timer-off-outline
+                show_state: false
+                tap_action:
+                  action: call-service
+                  service: button.press
+                  target:
+                    entity_id: '[[foxcat:machines.washer.program_cancel]]'
+                styles:
+                  card:
+                  - padding: 12px 6px
+                  - border-radius: 12px
+                  - box-shadow: none
+                  - background: '#fb71851a'
+                  - border: '1px solid #fb718566'
+                  - color: '#e8f1fb'
+                  icon:
+                  - width: 22px
+                  - color: '#fb7185'
+                  name:
+                  - font-size: 12px
+                  - font-weight: '800'
+                  - letter-spacing: .06em
+                  - text-transform: uppercase
+                  - color: '#fb7185'
+
+      - type: custom:button-card
+        show_name: false
+        show_icon: false
+        show_state: false
+        triggers_update:
+        - [[foxcat:machines.dryer.program_enabled]]
+        - [[foxcat:machines.dryer.program_ready_by]]
+        - [[foxcat:machines.dryer.program_start_after]]
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        styles:
+          card:
+          - padding: 14px 18px 16px
+          - border-radius: 0
+          - overflow: hidden
+          - color: '#e8f1fb'
+          - background: 'radial-gradient(circle at 3% 0%, rgba(255,120,20,0.12), transparent 30%), radial-gradient(circle at 95% 10%, rgba(0,210,255,0.10), transparent 30%), linear-gradient(135deg, #080d16 0%, #0a1420 48%, #071827 100%)'
+          - border: 1px solid rgba(255,255,255,0.08)
+          - border-top: 1px solid rgba(255,255,255,0.06)
+          - box-shadow: none
+          grid:
+          - grid-template-areas: '"info" "tog" "times" "btns"'
+          - grid-template-columns: 1fr
+          - row-gap: 10px
+          custom_fields:
+            info:
+            - min-width: '0'
+        custom_fields:
+          info: |
+            [[[
+              const en = states['[[foxcat:machines.dryer.program_enabled]]']?.state === 'on';
+              const hm = (id) => { const s = states[id]?.state; return s && !['unknown','unavailable',''].includes(s) ? String(s).slice(0,5) : null; };
+              const rb = hm('[[foxcat:machines.dryer.program_ready_by]]'), sa = hm('[[foxcat:machines.dryer.program_start_after]]');
+              const sub = rb ? `Terminée pour <b style="color:#e2e8f0">${rb}</b>${sa ? ` · pas avant <b style="color:#e2e8f0">${sa}</b>` : ''}` : (sa ? `Pas avant <b style="color:#e2e8f0">${sa}</b>` : 'Aucune heure saisie');
+              return `<div style="display:flex;align-items:center;gap:12px;min-width:0;font-family:'Inter','Segoe UI',system-ui,sans-serif;text-align:left">
+                <div style="flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,#c4b5fd ${en ? 22 : 9}%,transparent);border:1px solid color-mix(in srgb,#c4b5fd ${en ? 55 : 20}%,transparent);box-shadow:${en ? '0 0 18px color-mix(in srgb,#c4b5fd 35%,transparent)' : 'none'}"><ha-icon icon="mdi:tumble-dryer" style="--mdc-icon-size:22px;color:#c4b5fd;display:inline-flex;opacity:${en ? 1 : .7}"></ha-icon></div>
+                <div style="min-width:0"><div style="font-size:15px;font-weight:800;color:#f8fafc">Sèche-linge</div>
+                <div style="margin-top:3px;font-size:11.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>
+              </div>`;
+            ]]]
+          tog:
+            card:
+              type: grid
+              columns: 1
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dryer.program_enabled]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: toggle
+                styles:
+                  card:
+                  - padding: 12px 14px
+                  - border-radius: 16px
+                  - box-shadow: none
+                  - border: '[[[ return ''1px solid '' + (entity && entity.state === ''on'' ? ''#c4b5fd66'' : ''rgba(255,255,255,.08)'') ]]]'
+                  - background: '[[[ return entity && entity.state === ''on'' ? ''linear-gradient(135deg,#c4b5fd26,#c4b5fd0a)'' : ''rgba(255,255,255,.03)'' ]]]'
+                  grid:
+                  - grid-template-areas: '"i n s"'
+                  - grid-template-columns: auto 1fr auto
+                  - column-gap: 12px
+                  - align-items: center
+                custom_fields:
+                  i: '[[[ const on = entity && entity.state === ''on''; return `<ha-icon icon="mdi:timer-cog-outline" style="--mdc-icon-size:22px;color:${on ? ''#c4b5fd'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ const on = entity && entity.state === ''on''; return `<div style="font-size:13px;font-weight:800;color:#f1f5f9;text-align:left">Programmateur</div><div style="font-size:10.5px;color:#64748b;text-align:left;margin-top:2px">${on ? ''Les heures ci-dessous sont prises en compte après confirmation'' : ''Désactivé : aucun programme ne démarre''}</div>`; ]]]'
+                  s: '[[[ const on = entity && entity.state === ''on''; return `<span style="padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.1em;color:${on ? ''#c4b5fd'' : ''#64748b''};background:${on ? ''#c4b5fd1f'' : ''rgba(255,255,255,.05)''}">${on ? ''ON'' : ''OFF''}</span>`; ]]]'
+          times:
+            card:
+              type: grid
+              columns: 2
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dryer.program_ready_by]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                styles:
+                  card:
+                  - padding: 10px 12px
+                  - border-radius: 14px
+                  - box-shadow: none
+                  - border: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return ''1px solid '' + (set ? ''#c4b5fd66'' : ''rgba(255,255,255,.08)''); ]]]'
+                  - background: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return set ? ''linear-gradient(135deg,#c4b5fd26,#c4b5fd0a)'' : ''rgba(255,255,255,.03)''; ]]]'
+                  grid:
+                  - grid-template-areas: '"i n" "i v"'
+                  - grid-template-columns: auto 1fr
+                  - column-gap: 10px
+                  - align-items: center
+                  custom_fields:
+                    n:
+                    - justify-self: start
+                    v:
+                    - justify-self: start
+                custom_fields:
+                  i: '[[[ const set = entity && /^\d\d:\d\d/.test(entity.state); return `<ha-icon icon="mdi:clock-check-outline" style="--mdc-icon-size:22px;color:${set ? ''#c4b5fd'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ return `<div style="font-size:11px;font-weight:700;color:#9bb3cc;text-align:left">Terminée pour</div>`; ]]]'
+                  v: '[[[ const s = entity ? String(entity.state) : ''''; const set = /^\d\d:\d\d/.test(s); return `<div style="font-family:''JetBrains Mono'',''SF Mono'',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;text-align:left;color:${set ? ''#f1f5f9'' : ''#64748b''}">${set ? s.slice(0,5) : ''-- : --''}</div>`; ]]]'
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dryer.program_start_after]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                styles:
+                  card:
+                  - padding: 10px 12px
+                  - border-radius: 14px
+                  - box-shadow: none
+                  - border: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return ''1px solid '' + (set ? ''#c4b5fd66'' : ''rgba(255,255,255,.08)''); ]]]'
+                  - background: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return set ? ''linear-gradient(135deg,#c4b5fd26,#c4b5fd0a)'' : ''rgba(255,255,255,.03)''; ]]]'
+                  grid:
+                  - grid-template-areas: '"i n" "i v"'
+                  - grid-template-columns: auto 1fr
+                  - column-gap: 10px
+                  - align-items: center
+                  custom_fields:
+                    n:
+                    - justify-self: start
+                    v:
+                    - justify-self: start
+                custom_fields:
+                  i: '[[[ const set = entity && /^\d\d:\d\d/.test(entity.state); return `<ha-icon icon="mdi:clock-start" style="--mdc-icon-size:22px;color:${set ? ''#c4b5fd'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ return `<div style="font-size:11px;font-weight:700;color:#9bb3cc;text-align:left">Pas de départ avant</div>`; ]]]'
+                  v: '[[[ const s = entity ? String(entity.state) : ''''; const set = /^\d\d:\d\d/.test(s); return `<div style="font-family:''JetBrains Mono'',''SF Mono'',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;text-align:left;color:${set ? ''#f1f5f9'' : ''#64748b''}">${set ? s.slice(0,5) : ''-- : --''}</div>`; ]]]'
+          btns:
+            card:
+              type: grid
+              columns: 2
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dryer.program_arm]]'
+                name: Confirmer
+                icon: mdi:timer-play-outline
+                show_state: false
+                tap_action:
+                  action: call-service
+                  service: button.press
+                  target:
+                    entity_id: '[[foxcat:machines.dryer.program_arm]]'
+                styles:
+                  card:
+                  - padding: 12px 6px
+                  - border-radius: 12px
+                  - box-shadow: none
+                  - background: '#34d3991a'
+                  - border: '1px solid #34d39966'
+                  - color: '#e8f1fb'
+                  icon:
+                  - width: 22px
+                  - color: '#34d399'
+                  name:
+                  - font-size: 12px
+                  - font-weight: '800'
+                  - letter-spacing: .06em
+                  - text-transform: uppercase
+                  - color: '#34d399'
+
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dryer.program_cancel]]'
+                name: Annuler
+                icon: mdi:timer-off-outline
+                show_state: false
+                tap_action:
+                  action: call-service
+                  service: button.press
+                  target:
+                    entity_id: '[[foxcat:machines.dryer.program_cancel]]'
+                styles:
+                  card:
+                  - padding: 12px 6px
+                  - border-radius: 12px
+                  - box-shadow: none
+                  - background: '#fb71851a'
+                  - border: '1px solid #fb718566'
+                  - color: '#e8f1fb'
+                  icon:
+                  - width: 22px
+                  - color: '#fb7185'
+                  name:
+                  - font-size: 12px
+                  - font-weight: '800'
+                  - letter-spacing: .06em
+                  - text-transform: uppercase
+                  - color: '#fb7185'
+
+      - type: custom:button-card
+        show_name: false
+        show_icon: false
+        show_state: false
+        triggers_update:
+        - [[foxcat:machines.dishwasher.program_enabled]]
+        - [[foxcat:machines.dishwasher.program_ready_by]]
+        - [[foxcat:machines.dishwasher.program_start_after]]
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        styles:
+          card:
+          - padding: 14px 18px 16px
+          - border-radius: 0 0 20px 20px
+          - overflow: hidden
+          - color: '#e8f1fb'
+          - background: 'radial-gradient(circle at 3% 0%, rgba(255,120,20,0.12), transparent 30%), radial-gradient(circle at 95% 10%, rgba(0,210,255,0.10), transparent 30%), linear-gradient(135deg, #080d16 0%, #0a1420 48%, #071827 100%)'
+          - border: 1px solid rgba(255,255,255,0.08)
+          - border-top: 1px solid rgba(255,255,255,0.06)
+          - box-shadow: none
+          grid:
+          - grid-template-areas: '"info" "tog" "times" "btns"'
+          - grid-template-columns: 1fr
+          - row-gap: 10px
+          custom_fields:
+            info:
+            - min-width: '0'
+        custom_fields:
+          info: |
+            [[[
+              const en = states['[[foxcat:machines.dishwasher.program_enabled]]']?.state === 'on';
+              const hm = (id) => { const s = states[id]?.state; return s && !['unknown','unavailable',''].includes(s) ? String(s).slice(0,5) : null; };
+              const rb = hm('[[foxcat:machines.dishwasher.program_ready_by]]'), sa = hm('[[foxcat:machines.dishwasher.program_start_after]]');
+              const sub = rb ? `Terminée pour <b style="color:#e2e8f0">${rb}</b>${sa ? ` · pas avant <b style="color:#e2e8f0">${sa}</b>` : ''}` : (sa ? `Pas avant <b style="color:#e2e8f0">${sa}</b>` : 'Aucune heure saisie');
+              return `<div style="display:flex;align-items:center;gap:12px;min-width:0;font-family:'Inter','Segoe UI',system-ui,sans-serif;text-align:left">
+                <div style="flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,#34d399 ${en ? 22 : 9}%,transparent);border:1px solid color-mix(in srgb,#34d399 ${en ? 55 : 20}%,transparent);box-shadow:${en ? '0 0 18px color-mix(in srgb,#34d399 35%,transparent)' : 'none'}"><ha-icon icon="mdi:dishwasher" style="--mdc-icon-size:22px;color:#34d399;display:inline-flex;opacity:${en ? 1 : .7}"></ha-icon></div>
+                <div style="min-width:0"><div style="font-size:15px;font-weight:800;color:#f8fafc">Lave-vaisselle</div>
+                <div style="margin-top:3px;font-size:11.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>
+              </div>`;
+            ]]]
+          tog:
+            card:
+              type: grid
+              columns: 1
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dishwasher.program_enabled]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: toggle
+                styles:
+                  card:
+                  - padding: 12px 14px
+                  - border-radius: 16px
+                  - box-shadow: none
+                  - border: '[[[ return ''1px solid '' + (entity && entity.state === ''on'' ? ''#34d39966'' : ''rgba(255,255,255,.08)'') ]]]'
+                  - background: '[[[ return entity && entity.state === ''on'' ? ''linear-gradient(135deg,#34d39926,#34d3990a)'' : ''rgba(255,255,255,.03)'' ]]]'
+                  grid:
+                  - grid-template-areas: '"i n s"'
+                  - grid-template-columns: auto 1fr auto
+                  - column-gap: 12px
+                  - align-items: center
+                custom_fields:
+                  i: '[[[ const on = entity && entity.state === ''on''; return `<ha-icon icon="mdi:timer-cog-outline" style="--mdc-icon-size:22px;color:${on ? ''#34d399'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ const on = entity && entity.state === ''on''; return `<div style="font-size:13px;font-weight:800;color:#f1f5f9;text-align:left">Programmateur</div><div style="font-size:10.5px;color:#64748b;text-align:left;margin-top:2px">${on ? ''Les heures ci-dessous sont prises en compte après confirmation'' : ''Désactivé : aucun programme ne démarre''}</div>`; ]]]'
+                  s: '[[[ const on = entity && entity.state === ''on''; return `<span style="padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.1em;color:${on ? ''#34d399'' : ''#64748b''};background:${on ? ''#34d3991f'' : ''rgba(255,255,255,.05)''}">${on ? ''ON'' : ''OFF''}</span>`; ]]]'
+          times:
+            card:
+              type: grid
+              columns: 2
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dishwasher.program_ready_by]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                styles:
+                  card:
+                  - padding: 10px 12px
+                  - border-radius: 14px
+                  - box-shadow: none
+                  - border: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return ''1px solid '' + (set ? ''#34d39966'' : ''rgba(255,255,255,.08)''); ]]]'
+                  - background: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return set ? ''linear-gradient(135deg,#34d39926,#34d3990a)'' : ''rgba(255,255,255,.03)''; ]]]'
+                  grid:
+                  - grid-template-areas: '"i n" "i v"'
+                  - grid-template-columns: auto 1fr
+                  - column-gap: 10px
+                  - align-items: center
+                  custom_fields:
+                    n:
+                    - justify-self: start
+                    v:
+                    - justify-self: start
+                custom_fields:
+                  i: '[[[ const set = entity && /^\d\d:\d\d/.test(entity.state); return `<ha-icon icon="mdi:clock-check-outline" style="--mdc-icon-size:22px;color:${set ? ''#34d399'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ return `<div style="font-size:11px;font-weight:700;color:#9bb3cc;text-align:left">Terminée pour</div>`; ]]]'
+                  v: '[[[ const s = entity ? String(entity.state) : ''''; const set = /^\d\d:\d\d/.test(s); return `<div style="font-family:''JetBrains Mono'',''SF Mono'',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;text-align:left;color:${set ? ''#f1f5f9'' : ''#64748b''}">${set ? s.slice(0,5) : ''-- : --''}</div>`; ]]]'
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dishwasher.program_start_after]]'
+                show_name: false
+                show_icon: false
+                show_state: false
+                tap_action:
+                  action: more-info
+                styles:
+                  card:
+                  - padding: 10px 12px
+                  - border-radius: 14px
+                  - box-shadow: none
+                  - border: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return ''1px solid '' + (set ? ''#34d39966'' : ''rgba(255,255,255,.08)''); ]]]'
+                  - background: '[[[ const set = entity && /^\\d\\d:\\d\\d/.test(entity.state); return set ? ''linear-gradient(135deg,#34d39926,#34d3990a)'' : ''rgba(255,255,255,.03)''; ]]]'
+                  grid:
+                  - grid-template-areas: '"i n" "i v"'
+                  - grid-template-columns: auto 1fr
+                  - column-gap: 10px
+                  - align-items: center
+                  custom_fields:
+                    n:
+                    - justify-self: start
+                    v:
+                    - justify-self: start
+                custom_fields:
+                  i: '[[[ const set = entity && /^\d\d:\d\d/.test(entity.state); return `<ha-icon icon="mdi:clock-start" style="--mdc-icon-size:22px;color:${set ? ''#34d399'' : ''#64748b''};display:inline-flex"></ha-icon>`; ]]]'
+                  n: '[[[ return `<div style="font-size:11px;font-weight:700;color:#9bb3cc;text-align:left">Pas de départ avant</div>`; ]]]'
+                  v: '[[[ const s = entity ? String(entity.state) : ''''; const set = /^\d\d:\d\d/.test(s); return `<div style="font-family:''JetBrains Mono'',''SF Mono'',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;text-align:left;color:${set ? ''#f1f5f9'' : ''#64748b''}">${set ? s.slice(0,5) : ''-- : --''}</div>`; ]]]'
+          btns:
+            card:
+              type: grid
+              columns: 2
+              square: false
+              cards:
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dishwasher.program_arm]]'
+                name: Confirmer
+                icon: mdi:timer-play-outline
+                show_state: false
+                tap_action:
+                  action: call-service
+                  service: button.press
+                  target:
+                    entity_id: '[[foxcat:machines.dishwasher.program_arm]]'
+                styles:
+                  card:
+                  - padding: 12px 6px
+                  - border-radius: 12px
+                  - box-shadow: none
+                  - background: '#34d3991a'
+                  - border: '1px solid #34d39966'
+                  - color: '#e8f1fb'
+                  icon:
+                  - width: 22px
+                  - color: '#34d399'
+                  name:
+                  - font-size: 12px
+                  - font-weight: '800'
+                  - letter-spacing: .06em
+                  - text-transform: uppercase
+                  - color: '#34d399'
+
+              - type: custom:button-card
+                entity: '[[foxcat:machines.dishwasher.program_cancel]]'
+                name: Annuler
+                icon: mdi:timer-off-outline
+                show_state: false
+                tap_action:
+                  action: call-service
+                  service: button.press
+                  target:
+                    entity_id: '[[foxcat:machines.dishwasher.program_cancel]]'
+                styles:
+                  card:
+                  - padding: 12px 6px
+                  - border-radius: 12px
+                  - box-shadow: none
+                  - background: '#fb71851a'
+                  - border: '1px solid #fb718566'
+                  - color: '#e8f1fb'
+                  icon:
+                  - width: 22px
+                  - color: '#fb7185'
+                  name:
+                  - font-size: 12px
+                  - font-weight: '800'
+                  - letter-spacing: .06em
+                  - text-transform: uppercase
+                  - color: '#fb7185'
+
     - type: entities
       title: Réglages des planificateurs
       show_header_toggle: false
