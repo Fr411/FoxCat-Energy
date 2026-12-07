@@ -228,10 +228,12 @@
         "description": "Configurez le module prédictif IA. Il analyse les prévisions solaires et reste consultatif : les décisions opérationnelles restent prises par l’EMS FoxCat.",
         "data": {
           "ai_task": "Agent IA (AI Task)",
+          "daily_report_notify": "Bilan du soir · téléphone à notifier",
           "weather_entity": "Entité météo (conseil)"
         },
         "data_description": {
           "ai_task": "Agent IA Home Assistant utilisé pour enrichir l’analyse. Si indisponible, FoxCat conserve son fallback déterministe.",
+          "daily_report_notify": "Service de notification de votre téléphone, par exemple notify.mobile_app_pixel_8 (Outils de développement → Actions, chercher « notify »). Active ensuite l’interrupteur « Bilan du soir » pour recevoir le résumé de la journée ; l’agent IA ci-dessus l’écrit si disponible, sinon FoxCat utilise un texte à gabarit.",
           "weather_entity": "Entité « météo » de Home Assistant (par exemple celle de votre maison). FoxCat lit sa prévision pour afficher un conseil sur le boiler, les machines et le chauffage. Le conseil ne commande rien par défaut."
         },
         "sections": {
@@ -763,10 +765,12 @@
         "description": "Module prédictif consultatif. Il exploite Forecast.Solar et, si configuré, un agent IA Home Assistant. Il ne commande directement aucun équipement. Enregistrer ramène au menu EMS.",
         "data": {
           "ai_task": "Agent IA (AI Task)",
+          "daily_report_notify": "Bilan du soir · téléphone à notifier",
           "weather_entity": "Entité météo (conseil)"
         },
         "data_description": {
           "ai_task": "Agent IA Home Assistant utilisé pour enrichir l’analyse. Si indisponible, FoxCat conserve son fallback déterministe.",
+          "daily_report_notify": "Service de notification de votre téléphone, par exemple notify.mobile_app_pixel_8 (Outils de développement → Actions, chercher « notify »). Active ensuite l’interrupteur « Bilan du soir » pour recevoir le résumé de la journée ; l’agent IA ci-dessus l’écrit si disponible, sinon FoxCat utilise un texte à gabarit.",
           "weather_entity": "Entité « météo » de Home Assistant (par exemple celle de votre maison). FoxCat lit sa prévision pour afficher un conseil sur le boiler, les machines et le chauffage. Le conseil ne commande rien par défaut."
         },
         "sections": {

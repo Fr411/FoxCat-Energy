@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoxCat Energy — Le moteur de décision énergétique pour Home Assistant</title>
+<meta name="description" content="FoxCat Energy est une intégration Home Assistant qui valorise votre énergie solaire, pilote chauffe-eau, machines et onduleur, protège votre raccordement et chiffre chaque kWh en euros. 100 % local.">
+<meta property="og:title" content="FoxCat Energy">
+<meta property="og:description" content="Mesurer, décider, commander, vérifier. Un EMS résidentiel 100 % local pour Home Assistant.">
+<meta property="og:image" content="img/PREVIEW_FOXCAT_PREMIUM_UI.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦊%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#fbf8f4; --bg2:#f2ece4; --card:#ffffff; --ink:#1d1a17; --muted:#5d5650;
+  --line:#e4dccf; --accent:#e8590c; --accent2:#f59f00; --accent-ink:#ffffff;
+  --good:#2b8a3e; --shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(60,35,10,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#13110f; --bg2:#1b1815; --card:#201c18; --ink:#f4eee7; --muted:#b0a69a;
+    --line:#352f28; --accent:#ff7a2f; --accent2:#ffc247; --accent-ink:#1a0d03;
+    --good:#69db7c; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#13110f; --bg2:#1b1815; --card:#201c18; --ink:#f4eee7; --muted:#b0a69a;
+  --line:#352f28; --accent:#ff7a2f; --accent2:#ffc247; --accent-ink:#1a0d03;
+  --good:#69db7c; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+section{padding:72px 0}
+section.alt{background:var(--bg2)}
+h1,h2,h3{line-height:1.15;margin:0 0 .5em;letter-spacing:-.02em}
+h1{font-size:clamp(2.2rem,5.5vw,3.8rem)}
+h2{font-size:clamp(1.7rem,3.5vw,2.4rem)}
+h3{font-size:1.15rem;letter-spacing:-.01em}
+.eyebrow{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:.8rem}
+.lead{font-size:1.15rem;color:var(--muted);max-width:60ch}
+.center{text-align:center}.center .lead{margin-inline:auto}
+
+/* nav */
+header.nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:12px}
+.brand{font-weight:800;text-decoration:none;color:var(--ink);font-size:1.1rem;white-space:nowrap}
+.brand span{color:var(--accent)}
+.nav nav{display:flex;gap:20px;align-items:center}
+.nav nav a{color:var(--muted);text-decoration:none;font-size:.92rem;font-weight:500}
+.nav nav a:hover{color:var(--ink)}
+@media(max-width:820px){.nav nav a.hide-m{display:none}}
+
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:700;text-decoration:none;border:1.5px solid transparent;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{border-color:var(--line);color:var(--ink);background:var(--card)}
+.btn.small{padding:8px 16px;font-size:.9rem}
+
+/* hero */
+.hero{padding:72px 0 56px;background:radial-gradient(900px 400px at 85% -10%,color-mix(in srgb,var(--accent2) 22%,transparent),transparent 70%)}
+.hero .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 20px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:0;list-style:none}
+.badges li{font-size:.8rem;padding:4px 10px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--muted)}
+.shot{border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--card)}
+@media(max-width:860px){.hero .grid{grid-template-columns:1fr}}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:36px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:var(--shadow)}
+.card .ico{font-size:1.6rem;margin-bottom:8px}
+.card p{margin:0;color:var(--muted);font-size:.96rem}
+.card ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:.94rem}
+
+/* flow */
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:36px 0 12px}
+.flow .step{padding:10px 16px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:.92rem}
+.flow .step.hot{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.flow .arr{color:var(--muted)}
+.cascade{max-width:560px;margin:36px auto 0;display:grid;gap:0}
+.cascade div{padding:14px 18px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);font-weight:600}
+.cascade div+div{margin-top:-1px}
+.cascade div:nth-child(2){border-left-color:#f08c00}.cascade div:nth-child(3){border-left-color:#f59f00}
+.cascade div:nth-child(4){border-left-color:#e2b93b}.cascade div:nth-child(5){border-left-color:#aaa}
+.cascade small{display:block;font-weight:400;color:var(--muted)}
+
+/* table */
+.tablewrap{overflow-x:auto;margin-top:28px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:top}
+th{background:var(--bg2);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+
+/* split */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.split.rev .txt{order:2}
+@media(max-width:860px){.split{grid-template-columns:1fr}.split.rev .txt{order:0}}
+.checks{list-style:none;padding:0;margin:16px 0 0}
+.checks li{padding-left:28px;position:relative;margin:8px 0;color:var(--muted)}
+.checks li::before{content:"✓";position:absolute;left:0;color:var(--good);font-weight:800}
+.checks b{color:var(--ink)}
+
+.gallery{align-items:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:32px}
+.gallery figure{margin:0}
+.gallery figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}
+
+.steps{counter-reset:s;list-style:none;padding:0;margin:32px 0 0;display:grid;gap:14px;max-width:720px}
+.steps li{counter-increment:s;position:relative;padding:16px 18px 16px 62px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800}
+.steps b{display:block}
+.steps span{color:var(--muted);font-size:.94rem}
+.steps code,.inline code{background:var(--bg2);padding:1px 6px;border-radius:5px;font-size:.88em}
+
+.note{margin-top:28px;padding:16px 20px;border-radius:12px;border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--muted);font-size:.95rem}
+
+footer{padding:40px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
+footer a{color:var(--muted)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">🦊 Fox<span>Cat</span> Energy</a>
+    <nav aria-label="Navigation principale">
+      <a class="hide-m" href="#principe">Principe</a>
+      <a class="hide-m" href="#tarifs">Tarification</a>
+      <a class="hide-m" href="#equipements">Équipements</a>
+      <a class="hide-m" href="#securite">Sécurité</a>
+      <a class="hide-m" href="#dashboards">Dashboards</a>
+      <a class="btn primary small" href="#installer">Installer</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap grid">
+    <div>
+      <span class="eyebrow">Intégration Home Assistant · EMS résidentiel</span>
+      <h1>Chaque kWh solaire, <em>au bon endroit</em>.</h1>
+      <p class="lead">FoxCat Energy observe votre maison en continu, utilise d'abord votre surplus photovoltaïque, pilote chauffe-eau, machines et onduleur, protège votre raccordement — et chiffre en euros ce que coûte et rapporte chaque kWh.</p>
+      <div class="cta">
+        <a class="btn primary" href="#installer">Installer FoxCat</a>
+        <a class="btn ghost" href="https://github.com/Fr411/FoxCat-Energy">Voir sur GitHub</a>
+      </div>
+      <ul class="badges">
+        <li>Version 1.7.711</li>
+        <li>Home Assistant ≥ 2025.1</li>
+        <li>100 % local</li>
+        <li>Configuration en français</li>
+      </ul>
+    </div>
+    <img class="shot" src="img/PREVIEW_FOXCAT_PREMIUM_UI.png" alt="Aperçu du tableau de bord FoxCat Energy" width="1536" height="1024">
+  </div>
+</div>
+
+<!-- PRINCIPE -->
+<section id="principe">
+  <div class="wrap center">
+    <span class="eyebrow">Le principe</span>
+    <h2>Pas un tableau de bord : un moteur de décision</h2>
+    <p class="lead">FoxCat mesure, vérifie ses données, applique ses sécurités, décide, commande — puis contrôle que l'effet attendu s'est bien produit.</p>
+
+    <div class="flow" aria-label="Chaîne de décision">
+      <span class="step">Capteurs</span><span class="arr">→</span>
+      <span class="step">Validation</span><span class="arr">→</span>
+      <span class="step">Contexte tarifaire</span><span class="arr">→</span>
+      <span class="step hot">Mode EMS · Arbitre</span><span class="arr">→</span>
+      <span class="step">Exécution</span><span class="arr">→</span>
+      <span class="step">ACK commande</span><span class="arr">→</span>
+      <span class="step">ACK physique</span>
+    </div>
+
+    <div class="cascade" aria-label="Ordre de priorité de l'arbitrage">
+      <div>1. Produire utilement</div>
+      <div>2. Consommer localement</div>
+      <div>3. Déplacer les usages flexibles <small>vers le soleil ou les prix bas</small></div>
+      <div>4. Limiter la production <small>en dernier recours</small></div>
+      <div>5. Éviter une réinjection sans valeur <small>ou payante</small></div>
+    </div>
+
+    <div class="cards" style="text-align:left">
+      <div class="card"><div class="ico">🧭</div><h3>Le temps réel reste souverain</h3><p>Prévisions, IA et Day-Ahead conseillent, mais ne commandent jamais directement un équipement.</p></div>
+      <div class="card"><div class="ico">✅</div><h3>Rien n'est « exécuté » sans preuve</h3><p>Accusé de commande, puis accusé physique : la puissance mesurée doit réellement avoir changé.</p></div>
+      <div class="card"><div class="ico">🛡️</div><h3>Les sécurités passent avant</h3><p>Température de la résistance, disjoncteur, cycles de machines : aucune optimisation ne les contourne.</p></div>
+      <div class="card"><div class="ico">🏠</div><h3>Tout reste chez vous</h3><p>Calculs locaux, apprentissage passif, données stockées dans votre Home Assistant.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMPLICITE -->
+<section class="alt" id="mesures">
+  <div class="wrap split">
+    <div class="txt">
+      <span class="eyebrow">Mise en route simple</span>
+      <h2>Deux mesures suffisent</h2>
+      <p class="lead">La puissance réseau signée et la production photovoltaïque. FoxCat calcule lui-même tout le reste :</p>
+      <ul class="checks">
+        <li><b>Consommation de la maison</b>, prélèvement et réinjection</li>
+        <li><b>Autoconsommation</b> et taux d'autonomie</li>
+        <li><b>Bilans</b> en kWh et en euros (jour, mois, année)</li>
+        <li><b>Source de secours</b> automatique si la mesure réseau se fige</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Trois réglages indépendants</h3>
+      <p>Combinez-les librement, ils ne se verrouillent pas entre eux.</p>
+      <ul>
+        <li><b>Mode EMS</b> — Éco · Confort · Manuel</li>
+        <li><b>Régime tarifaire</b> — Mono-horaire · Bi-horaire (HP/HC) · Dynamique</li>
+        <li><b>Politique réseau</b> — Compensation · Injection tarifée · Injection non valorisée · Zéro injection</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- TARIFS -->
+<section id="tarifs">
+  <div class="wrap">
+    <div class="center">
+      <span class="eyebrow">Tarification</span>
+      <h2>Votre contrat, tel qu'il est vraiment</h2>
+      <p class="lead">Deux axes indépendants — la source des prix et la structure du réseau — pour couvrir toutes les combinaisons.</p>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Axe</th><th>Options</th></tr></thead>
+        <tbody>
+          <tr><td><b>Contrat</b> (source des prix)</td><td>Prix saisis à la main · lus depuis des capteurs Home Assistant · dynamique (horaire ou quart d'heure, Day-Ahead)</td></tr>
+          <tr><td><b>Réseau</b> (structure)</td><td>Mono-horaire · bi-horaire (heures pleines / creuses) · Impact (périodes ECO / MEDIUM / PIC)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="ico">⚖️</div><h3>Comparateur de tarifs</h3><p>FoxCat rejoue chaque tarif sur votre consommation mesurée pour vous montrer lequel vous aurait coûté le moins.</p></div>
+      <div class="card"><div class="ico">💶</div><h3>Comptabilité en euros</h3><p>Chaque trame est convertie en kWh puis en euros : ce que vous achetez, ce que vous économisez, ce que vous revendez.</p></div>
+      <div class="card"><div class="ico">🏷️</div><h3>Prix tout compris</h3><p>Si vos prix incluent déjà réseau, taxes et marge, FoxCat n'y ajoute rien. Les unités (€/MWh, c€/kWh) sont converties automatiquement.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- EQUIPEMENTS -->
+<section class="alt" id="equipements">
+  <div class="wrap">
+    <div class="center">
+      <span class="eyebrow">Équipements pilotés</span>
+      <h2>Le surplus trouve toujours preneur</h2>
+      <p class="lead">Avant de brider vos panneaux, FoxCat cherche à utiliser le surplus. L'onduleur n'est que la dernière couche d'ajustement.</p>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="ico">🚿</div><h3>Chauffe-eau (boiler)</h3>
+        <ul>
+          <li>Boost solaire jusqu'à 65 °C</li>
+          <li>Sécurité résistance souveraine (68 °C)</li>
+          <li>Heures creuses : attente du dernier moment pour laisser la priorité au soleil</li>
+          <li>Cycle anti-légionelle programmable</li>
+        </ul></div>
+      <div class="card"><div class="ico">🔌</div><h3>Onduleur · PRI / RRCR</h3>
+        <ul>
+          <li>Réduction de puissance par relais L1 à L4</li>
+          <li>Contrôle par accusé physique</li>
+          <li>Retour réel du contrôleur (ex. Siemens LOGO)</li>
+          <li>« Libérer à 100 % » : retour arrière immédiat</li>
+        </ul></div>
+      <div class="card"><div class="ico">🧺</div><h3>Machines</h3>
+        <ul>
+          <li>Lave-linge, sèche-linge, lave-vaisselle et machines extensibles</li>
+          <li>Jamais coupées en plein cycle</li>
+          <li>Planificateurs dynamique et bi-horaire sur les créneaux les moins chers</li>
+          <li>Apprentissage passif des cycles</li>
+        </ul></div>
+      <div class="card"><div class="ico">🌡️</div><h3>Chauffage</h3>
+        <ul>
+          <li>Décalage de consigne de 0 à 2 °C selon le surplus et la présence</li>
+          <li>Appliqué à vos presets Versatile Thermostat</li>
+          <li>Désactivé par défaut</li>
+        </ul></div>
+      <div class="card"><div class="ico">🔋</div><h3>Batterie &amp; véhicule électrique</h3>
+        <ul>
+          <li>Gestion de la batterie</li>
+          <li>Assistance V2H en cas de pointe</li>
+        </ul></div>
+      <div class="card"><div class="ico">🌤️</div><h3>Prévisions &amp; conseil météo</h3>
+        <ul>
+          <li>Ensoleillement sur 36 h</li>
+          <li>Conseil par usage — jamais une commande directe</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- SECURITE -->
+<section id="securite">
+  <div class="wrap split">
+    <div class="txt">
+      <span class="eyebrow">Protection du raccordement</span>
+      <h2>Le disjoncteur ne saute pas par surprise</h2>
+      <p class="lead">Quand la puissance approche du seuil, FoxCat délestera les charges non essentielles, puis les rétablira après retour sous le seuil de réarmement.</p>
+      <ul class="checks">
+        <li><b>Seuil réglable</b> : 90 % du calibre par défaut, ou valeur absolue en watts</li>
+        <li><b>Mono, tri ou tétra</b>, avec ou sans intensité par phase</li>
+        <li><b>Confirmation sur plusieurs trames</b> avant déclenchement</li>
+        <li><b>Réarmement ≥ 5 % sous le seuil</b> : pas d'oscillations</li>
+        <li><b>Machines en cycle épargnées</b> : le délestage ne les coupe jamais en plein programme</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Sécurités transverses</h3>
+      <ul>
+        <li>Mode Manuel : la sécurité thermique du boiler reste active</li>
+        <li>Fail-safe : retour de l'onduleur à 100 %</li>
+        <li>Commandes forcées avec expiration (6 h par défaut)</li>
+        <li>Simulation sans effet sur le réel</li>
+        <li>Mode développeur et capteurs de diagnostic</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARDS -->
+<section class="alt" id="dashboards">
+  <div class="wrap">
+    <div class="center">
+      <span class="eyebrow">Dashboards</span>
+      <h2>Voir ce que FoxCat décide — et pourquoi</h2>
+      <p class="lead">Dashboards tablette et mobile générés automatiquement, avec la frise « Planificateur » 36 h : tarif, fenêtres autorisées et cycles planifiés sur une même ligne.</p>
+    </div>
+    <div class="gallery">
+      <figure><img class="shot" loading="lazy" src="img/PREVIEW_PLANIFICATEUR_DYNAMIQUE.png" alt="Planificateur en tarif dynamique"><figcaption>Planificateur — tarif dynamique</figcaption></figure>
+      <figure><img class="shot" loading="lazy" src="img/PREVIEW_PLANIFICATEUR_BIHORAIRE.png" alt="Planificateur en tarif bi-horaire"><figcaption>Planificateur — bi-horaire HP/HC</figcaption></figure>
+      <figure><img class="shot" loading="lazy" src="img/PREVIEW_CONSEIL_METEO_TABLETTE.png" alt="Conseil météo sur tablette"><figcaption>Prévision météo · conseil</figcaption></figure>
+      <figure><img class="shot" loading="lazy" src="img/PREVIEW_PLANIFICATEUR_MOBILE.png" alt="Planificateur sur mobile"><figcaption>Version mobile</figcaption></figure>
+    </div>
+    <p class="center inline" style="color:var(--muted);font-size:.9rem;margin-top:16px">Images de démonstration (données fictives).</p>
+  </div>
+</section>
+
+<!-- INSTALLER -->
+<section id="installer">
+  <div class="wrap">
+    <div class="center">
+      <span class="eyebrow">Installation</span>
+      <h2>Opérationnel en quelques étapes</h2>
+      <p class="lead">Une activation progressive : FoxCat démarre en observation, vous activez les équipements un par un.</p>
+    </div>
+    <ol class="steps" style="margin-inline:auto">
+      <li><b>Ajouter le dépôt à HACS</b><span>Dépôt personnalisé : <code>Fr411/FoxCat-Energy</code>, catégorie « Intégration ».</span></li>
+      <li><b>Installer puis redémarrer Home Assistant</b><span>Version minimale requise : 2025.1.0.</span></li>
+      <li><b>Ajouter l'intégration « FoxCat Energy »</b><span>Paramètres → Appareils et services. L'assistant est en français.</span></li>
+      <li><b>Renseigner les deux mesures obligatoires</b><span>Puissance réseau signée et production photovoltaïque.</span></li>
+      <li><b>Choisir contrat et réseau, puis activer les équipements un à un</b><span>Boiler, onduleur, machines… avec retour arrière possible à chaque étape.</span></li>
+    </ol>
+    <div class="center" style="margin-top:32px">
+      <a class="btn primary" href="https://github.com/Fr411/FoxCat-Energy/blob/main/MANUEL.md">Lire le manuel complet</a>
+      <a class="btn ghost" href="https://github.com/Fr411/FoxCat-Energy/blob/main/readme.md">Fonctionnement détaillé</a>
+    </div>
+    <p class="note center">FoxCat commande des équipements électriques de votre habitation. Activez les fonctions progressivement et vérifiez les sécurités de votre installation (disjoncteur, thermostat de sécurité du chauffe-eau) avant toute automatisation.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>🦊 FoxCat Energy · version 1.7.711</span>
+    <span>
+      <a href="https://github.com/Fr411/FoxCat-Energy">GitHub</a> ·
+      <a href="https://github.com/Fr411/FoxCat-Energy/blob/main/CHANGELOG.md">Changelog</a> ·
+      <a href="https://github.com/Fr411/FoxCat-Energy/blob/main/JOURNAL_VERSIONS.md">Journal des versions</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

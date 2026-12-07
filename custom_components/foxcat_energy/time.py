@@ -34,6 +34,7 @@ _TIME_NAMES = {
     "impact_eco_end_2": "Impact · fin période éco 2",
     "impact_peak_start": "Impact · début période de pointe",
     "impact_peak_end": "Impact · fin période de pointe",
+    "daily_report_time": "Bilan du soir · heure d'envoi",
 }
 
 
@@ -61,7 +62,7 @@ class FoxCatSettingTime(FoxCatEntity, TimeEntity):
     def __init__(self, coordinator: FoxCatEnergyCoordinator, key: str) -> None:
         self._setting_key = key
         name = _TIME_NAMES.get(key, key.replace("_", " ").capitalize())
-        super().__init__(coordinator, f"heure_{key}", name, "mdi:clock-outline", "pricing" if key.startswith(("tariff_", "impact_")) else "machines")
+        super().__init__(coordinator, f"heure_{key}", name, "mdi:clock-outline", "pricing" if key.startswith(("tariff_", "impact_")) else "ai" if key.startswith("daily_report") else "machines")
 
     # MÉTHODE : FoxCatSettingTime.native_value — Native value
     @property

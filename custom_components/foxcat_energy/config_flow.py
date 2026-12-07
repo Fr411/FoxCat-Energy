@@ -14,6 +14,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_AI_TASK,
+    CONF_DAILY_REPORT_NOTIFY,
     CONF_WEATHER_ENTITY,
     CONF_BOILER_BINARY,
     CONF_BOILER_CLIMATE,
@@ -579,6 +580,7 @@ def _solar_schema() -> vol.Schema:
     return vol.Schema(
         {
             _optional(CONF_AI_TASK, "ai_task.google_ai_task"): _entity("ai_task"),
+            _optional(CONF_DAILY_REPORT_NOTIFY): selector.TextSelector(),
             _optional(CONF_WEATHER_ENTITY): _entity("weather"),
             _optional(CONF_FORECAST_NOW, "sensor.solar_production_forecast_production_d_electricite_estimee_maintenant"): _entity("sensor"),
             _optional(CONF_FORECAST_THIS_HOUR, "sensor.solar_production_forecast_production_d_energie_estimee_cette_heure"): _entity("sensor"),

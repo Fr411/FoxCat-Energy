@@ -34,6 +34,7 @@ from ..const import (
     BOILER_NONE,
     BOILER_STOP,
     CONF_AI_TASK,
+    CONF_DAILY_REPORT_NOTIFY,
     CONF_WEATHER_ENTITY,
     CONF_BOILER_BINARY,
     CONF_BOILER_CLIMATE,
@@ -201,6 +202,7 @@ from .energy_bus import EnergyBus
 from .inverter_core import InverterCore, pri_mode_allowed
 from ..domain.accounting import EnergyAccounting
 from ..domain.accounting.series import ConsumptionSeries
+from ..domain import daily_report as report_logic
 from ..domain.tariff.compare import compare_tariffs, window_bounds
 from ..domain.tariff.grid_costs import GridCosts
 from ..domain.tariff.valuation import billed_peak_kw, monthly_peak_kw
@@ -486,6 +488,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._loaded_existing_state = False
         self.accounting = EnergyAccounting()
         self.series = ConsumptionSeries()
+        # Bilan du soir : dernier envoi (affiché par un capteur) et jour déjà traité (anti-doublon).
+        self.daily_report_last: dict[str, Any] = {}
+        self._daily_report_last_day = ""
         self.virtual_assets = setup_virtual_assets({**self.config, **self.settings})
 
         super().__init__(
@@ -1004,6 +1009,9 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._unsubs.append(async_track_time_interval(self.hass, self._on_weather_refresh, timedelta(minutes=15)))
         self._unsubs.append(async_track_time_change(self.hass, self._on_weather_settle, hour=23, minute=57, second=0))
 
+        # Bilan du soir : un tick par minute compare l'heure réglée, donc un changement d'heure s'applique sans réabonnement.
+        self._unsubs.append(async_track_time_change(self.hass, self._on_daily_report_tick, second=0))
+
         # IA prédictive schedule.
         for hour, minute, label in (
             (7, 0, "STRATÉGIE JOUR - TRANSITION HP 07:00"),
@@ -1103,6 +1111,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     # MÉTHODE : FoxCatEnergyCoordinator._on_core_watchdog — Minuterie dédiée à la surveillance du cœur (A-34)
+    @callback
     def _on_core_watchdog(self, now: datetime) -> None:
         self.hass.async_create_task(self._async_core_watchdog())
 
@@ -5834,6 +5843,72 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.weather_hold_state = {"active": held, "reason": why}
         return held
 
+    # MÉTHODE : FoxCatEnergyCoordinator._on_daily_report_tick — Déclenche le bilan du soir à l'heure réglée (une fois par jour)
+    @callback
+    def _on_daily_report_tick(self, now) -> None:
+        if not bool(self.settings.get("daily_report_enabled", False)):
+            return
+        local = dt_util.as_local(now)
+        wanted = str(self.settings.get("daily_report_time") or "18:30:00")[:5]
+        today = local.date().isoformat()
+        if local.strftime("%H:%M") != wanted or self._daily_report_last_day == today:
+            return
+        self._daily_report_last_day = today
+        self.hass.async_create_task(self.async_send_daily_report())
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_send_daily_report — Bilan du soir : chiffres du ledger, texte (IA ou gabarit), graphique, notification
+    async def async_send_daily_report(self) -> dict[str, Any]:
+        """Envoie le bilan sur le téléphone. Lecture seule du moteur : ne modifie aucune régulation."""
+        local_now = dt_util.as_local(dt_util.now())
+
+        def remember(result: dict[str, Any]) -> dict[str, Any]:
+            self.daily_report_last = {**result, "at": local_now.isoformat()}
+            self.async_set_updated_data(self._build_data())
+            return result
+
+        target = report_logic.normalize_notify_service(self.config.get(CONF_DAILY_REPORT_NOTIFY))
+        if target is None:
+            return remember({"sent": False, "source": "", "chart": False, "title": "", "message": "",
+                             "error": "Aucun service de notification configuré (Prévisions et IA → Bilan du soir)."})
+        if not self.hass.services.has_service(*target):
+            return remember({"sent": False, "source": "", "chart": False, "title": "", "message": "",
+                             "error": f"Service {target[0]}.{target[1]} introuvable."})
+
+        alerts = [str(row.get("titre", "")) for row in ((self.data or {}).get("health") or {}).get("alerts", [])]
+        facts = report_logic.facts_from_ledger(self.accounting.view()["today"], local_now.date(), alerts)
+        day_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+        profile = [report_logic.ProfilePoint(*row) for row in self.series.profile(day_start, local_now + timedelta(minutes=1))]
+
+        ai_entity = self.config.get(CONF_AI_TASK)
+        ai_call = None
+        if ai_entity and self.hass.services.has_service("ai_task", "generate_data"):
+            async def ai_call(prompt: str) -> Any:
+                response = await self.hass.services.async_call(
+                    "ai_task", "generate_data",
+                    {"entity_id": ai_entity, "task_name": "FoxCat - Bilan du soir", "instructions": prompt},
+                    blocking=True, return_response=True,
+                )
+                return response.get("data") if isinstance(response, dict) else None
+
+        chart_writer = None
+        if bool(self.settings.get("daily_report_chart_enabled", True)):
+            async def chart_writer(points, report_facts) -> str | None:
+                name = f"bilan_{report_facts.day:%Y%m%d}.png"
+                directory = self.hass.config.path("www", "foxcat")
+                ok = await self.hass.async_add_executor_job(report_logic.write_chart_file, directory, name, points, report_facts)
+                return f"/local/foxcat/{name}" if ok else None
+
+        async def notify(title: str, message: str, image_url: str | None) -> None:
+            data: dict[str, Any] = {"tag": "foxcat_bilan", "channel": "FoxCat Bilan", "importance": "default"}
+            if image_url:
+                data["image"] = image_url
+            await self.hass.services.async_call(target[0], target[1], {"title": title, "message": message, "data": data}, blocking=True)
+
+        result = await report_logic.run_report(
+            facts, profile, notify=notify, ai_call=ai_call, chart_writer=chart_writer, installation=self.installation_name,
+        )
+        return remember(result.as_dict())
+
     # MÉTHODE : FoxCatEnergyCoordinator.async_analyze_solar — traitement asynchrone : analyze solar
     async def async_analyze_solar(self, analysis_type: str = "RÉÉVALUATION MANUELLE") -> None:
         if not bool(self.settings.get("solar_advisor_enabled")):
@@ -6121,6 +6196,7 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
                 "economic_decision": economic.get("decision", {}).get("label", "Indisponible"),
             },
             "accounting": self.accounting.view(),
+            "daily_report": dict(self.daily_report_last),
             "tariff_comparison": self._tariff_comparison(),
             "virtual_assets": self.virtual_assets.view(),
             "v2h": dict(self.v2h_state),

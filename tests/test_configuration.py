@@ -655,11 +655,13 @@ class DashboardAndProfileTests(unittest.TestCase):
         self.assertIn("1.8.0", available_dashboard_versions(versions_directory))
         self.assertIn("1.8.0", available_dashboard_versions(versions_directory, "mobile"))
         self.assertIn("1.9.0", available_dashboard_versions(versions_directory))
-        self.assertEqual(recommended_dashboard_version(versions_directory), "1.9.0")
+        self.assertIn("1.9.1", available_dashboard_versions(versions_directory))
+        self.assertEqual(recommended_dashboard_version(versions_directory), "1.9.1")
         self.assertIn("1.9.0", available_dashboard_versions(versions_directory, "mobile"))
+        self.assertIn("1.9.1", available_dashboard_versions(versions_directory, "mobile"))
         self.assertEqual(
             recommended_dashboard_version(versions_directory, "mobile"),
-            "1.9.0",
+            "1.9.1",
         )
 
     def test_dashboard_v180_tablet_and_mobile_are_portable(self) -> None:
@@ -680,12 +682,20 @@ class DashboardAndProfileTests(unittest.TestCase):
         }
         # Les rôles « settings.* » sont générés par des boucles du registre (réglages et interrupteurs).
         roles |= {f"settings.{key}" for key in (*NUMBER_DEFINITIONS, *SWITCH_DEFINITIONS)}
+        # Les rôles « accounting.appliance.* » sont aussi générés par une boucle du registre.
+        roles |= {
+            f"accounting.appliance.{appliance}.{period}_today"
+            for appliance in ("boiler", "washer", "dryer", "dishwasher")
+            for period in ("hp", "hc")
+        }
         versions_directory = COMPONENT_PATH / "dashboard" / "versions"
         for filename, variant, minimum_views in (
             ("dashboard_v1.8.0.yaml", "tablet", 10),
             ("dashboard_v1.9.0.yaml", "tablet", 13),
+            ("dashboard_v1.9.1.yaml", "tablet", 13),
             ("dashboard_mobile_v1.8.0.yaml", "mobile", 9),
             ("dashboard_mobile_v1.9.0.yaml", "mobile", 10),
+            ("dashboard_mobile_v1.9.1.yaml", "mobile", 10),
         ):
             text = (versions_directory / filename).read_text(encoding="utf-8")
             dashboard = yaml.safe_load(text)

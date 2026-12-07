@@ -66,3 +66,9 @@ cancel_machine_program:
       example: washer
       selector:
         text:
+
+send_daily_report:
+  name: Envoyer le bilan du soir maintenant
+  description: >-
+    Envoie tout de suite le bilan de la journée sur le téléphone configuré (Prévisions et IA), pour le tester.
+    L'interrupteur « Bilan du soir » n'est pas nécessaire ; l'interrupteur « joindre le graphique » est respecté.

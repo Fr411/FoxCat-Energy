@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 DOMAIN = "foxcat_energy"
-VERSION = "1.7.708"
+VERSION = "1.7.715"
 PLATFORMS = ["sensor", "binary_sensor", "switch", "select", "number", "time", "button"]
 DEFAULT_DYNAMIC_HIGH_POSITION_PCT = 70.0
 
@@ -164,9 +164,12 @@ TIME_SETTING_KEYS = (
     CONF_TARIFF_HP_START_1, CONF_TARIFF_HP_END_1, CONF_TARIFF_HP_START_2, CONF_TARIFF_HP_END_2,
     "impact_eco_start_1", "impact_eco_end_1", "impact_eco_start_2",
     "impact_eco_end_2", "impact_peak_start", "impact_peak_end",
+    "daily_report_time",
 )
 
 CONF_AI_TASK = "ai_task"
+# Bilan du soir : service de notification du téléphone (ex. notify.mobile_app_pixel_8).
+CONF_DAILY_REPORT_NOTIFY = "daily_report_notify"
 CONF_WEATHER_ENTITY = "weather_entity"
 CONF_FORECAST_NOW = "forecast_now"
 CONF_FORECAST_THIS_HOUR = "forecast_this_hour"
@@ -335,6 +338,10 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "weather_hold_floor_c": 38.0,
     "weather_min_confidence_pct": 60.0,
     "persistent_status_notification_enabled": True,
+    # Bilan du soir sur le téléphone : désactivé par défaut, graphique joint par défaut.
+    "daily_report_enabled": False,
+    "daily_report_chart_enabled": True,
+    "daily_report_time": "18:30:00",
     "high_load_shed_enabled": False,
     "tariff_regime": TARIFF_MONO,
     "network_policy": NETWORK_POLICY_COMPENSATION,
@@ -539,6 +546,8 @@ SWITCH_DEFINITIONS = {
     "weather_boiler_hold_enabled": ("Météo : reporter la chauffe réseau du boiler si soleil prévu (expérimental)", "mdi:weather-sunny-alert"),
     "persistent_status_notification_enabled": ("Résumé EMS persistant", "mdi:bell-badge-outline"),
     "high_load_shed_enabled": ("Délestage haute consommation", "mdi:home-lightning-bolt-outline"),
+    "daily_report_enabled": ("Bilan du soir sur le téléphone", "mdi:bell-ring-outline"),
+    "daily_report_chart_enabled": ("Bilan du soir · joindre le graphique", "mdi:chart-areaspline"),
 }
 
 # Legacy helpers are read only once at first setup to preserve the user's existing tuning.
