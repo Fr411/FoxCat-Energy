@@ -324,11 +324,12 @@ class CoordinatorWiringTests(unittest.TestCase):
         self.states["zone.home"] = SimpleNamespace(state="unavailable")
         self.assertEqual(self.evaluate()["offset_c"], 0.0)
 
-    def test_group_power_sensor_is_added_to_the_surplus(self):
+    def test_group_power_sensor_is_not_surplus_without_export(self):
+        # Depuis A-35 : la consommation du groupe n'est jamais du surplus ; sans réinjection, aucun pas.
         self.states["zone.home"] = SimpleNamespace(state="0")
         self.states["sensor.clim_w"] = SimpleNamespace(state="1000")
         view = self.evaluate(export_w=0.0)
-        self.assertEqual((view["steps"], view["surplus_w"]), (1, 900.0))
+        self.assertEqual((view["steps"], view["surplus_w"]), (0, -100.0))
 
     def test_unavailable_group_sensor_is_ignored(self):
         self.states["zone.home"] = SimpleNamespace(state="0")

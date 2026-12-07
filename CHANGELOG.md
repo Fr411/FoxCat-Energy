@@ -28,6 +28,12 @@
 - **Non fait (en suspens)** : onglet « Visualisation » du menu et génération des trois dashboards d'un coup. **Constaté sans correction** : `const.py` affiche `VERSION = "1.7.708"` alors que le manifeste est en 1.7.712 ; le planificateur dynamique plafonne la puissance simultanée avec le PV et la maison de l'instant, et ne réserve pas la puissance du boiler.
 - **Vérifié** : suite complète 566 tests passés, 120 ignorés (Home Assistant absent de cet environnement) ; référence avant modification : 552 passés, 120 ignorés.
 
+## Non publié
+
+- **Surveillance du cœur (A-34) : elle ne tournait pas dans Home Assistant 2026.2.** `_on_core_watchdog` était une fonction synchrone sans `@callback` : Home Assistant l'exécutait dans un thread, et `hass.async_create_task` y est refusé (`RuntimeError` pour une intégration personnalisée). La minuterie de 15 s échouait donc à chaque passage. Corrigé avec `@callback` ; test de non-régression `tests/test_listener_thread_safety.py`. Constaté en démarrant une instance Home Assistant 2026.2.3 avec FoxCat installé.
+- **Version moteur.** `const.py` affichait 1.7.708 (capteur « Version moteur FoxCat Energy ») alors que le manifeste est en 1.7.711 ; alignée.
+- **Tests.** Avec Home Assistant installé, 12 tests ignorés jusque-là échouaient : maquettes de coordinateur périmées (`_grid_voltage`, `backup_active`) et attente de l'ancien comportement avant A-35 (« la consommation du groupe compte comme surplus »). Maquettes et attente mises à jour ; la suite complète passe (673 tests, aucun ignoré).
+
 ## V1.7.711
 
 - **Boiler : fin des faux « FAILED » avec un capteur de puissance lent.** Cause constatée sur l'installation : le capteur de puissance du boiler se rafraîchit toutes les 30 s, mais FoxCat ne vérifiait la commande que pendant 23 s (à +8, +13, +18, +23 s). Résultat : `FAILED` (« Climate=heat, boiler=0 W ») alors que le boiler chauffait (1 674 W quelques minutes plus tard). La vérification se fait maintenant à **+30 s puis +60 s** (deux trames, `domain/engine/boiler_execution.py`). L'ordre n'est **renvoyé** que si le thermostat n'est pas dans l'état demandé ; si le thermostat est bon et que seule la puissance n'est pas encore vue, FoxCat attend la trame suivante sans renvoyer l'ordre. Le message d'échec dit laquelle des deux conditions manque.

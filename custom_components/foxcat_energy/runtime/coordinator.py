@@ -1111,6 +1111,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     # MÉTHODE : FoxCatEnergyCoordinator._on_core_watchdog — Minuterie dédiée à la surveillance du cœur (A-34)
+    @callback
     def _on_core_watchdog(self, now: datetime) -> None:
         self.hass.async_create_task(self._async_core_watchdog())
 

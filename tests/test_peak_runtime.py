@@ -43,6 +43,8 @@ def coordinator(mode="Éco", active=False, **settings):
     fake._high_load_high_frames = 0
     fake._high_load_low_frames = 0
     fake._pri_task = None
+    fake.backup_active = False
+    fake._grid_voltage = lambda nominal_v: SimpleNamespace(source="nominal", phase_v=nominal_v)
     fake._peak_config = lambda: Coordinator._peak_config(fake)
     fake._activate_high_load_shed = lambda *args: Coordinator._activate_high_load_shed(fake, *args)
     fake._evaluate_v2h = AsyncMock()
