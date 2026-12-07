@@ -21,7 +21,7 @@ def _device_for(key: str) -> str:
         return "pri"
     if key in {"washer_enabled", "dryer_enabled", "dishwasher_enabled"}:
         return "machines"
-    if key in {"solar_advisor_enabled", "solar_forecast_arbitrage", "weather_advice_enabled", "weather_boiler_hold_enabled"}:
+    if key in {"solar_advisor_enabled", "solar_forecast_arbitrage", "weather_advice_enabled", "weather_boiler_hold_enabled", "daily_report_enabled", "daily_report_chart_enabled"}:
         return "ai"
     if key == "predictive_pricing_enabled" or key.startswith("dynamic_") or key.startswith("economic_"):
         return "pricing"

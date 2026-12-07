@@ -467,6 +467,18 @@ Les tensions n'indiquent pas quelle phase est la plus chargée : elles rendent l
 
 Ces modules sont **consultatifs** : ils conseillent mais ne commandent jamais directement un équipement.
 
+### Bilan du soir sur le téléphone (1.7.715)
+
+Une notification quotidienne sur votre téléphone Android : production, consommation, coût, économies FoxCat, un résumé rédigé par l'agent IA et un graphique de la journée. **Désactivé par défaut.**
+
+1. Installez l'application **Home Assistant Companion** sur le téléphone et connectez-la à votre Home Assistant.
+2. Trouvez le nom du service : **Outils de développement → Actions**, tapez `notify` ; repérez `notify.mobile_app_<votre_téléphone>`.
+3. **Configurer → Prévisions et IA** : collez ce nom dans **« Bilan du soir · téléphone à notifier »**. Si vous avez déjà choisi l'**Agent IA (AI Task)** (par exemple Google), il est utilisé pour le résumé ; sinon, FoxCat écrit un texte à gabarit.
+4. Appareil **Prévisions et IA** : réglez **« Bilan du soir · heure d'envoi »** (18:30 par défaut) et activez **« Bilan du soir sur le téléphone »**. **« Bilan du soir · joindre le graphique »** est activé par défaut : coupez-le pour une notification sans image.
+5. **Essai immédiat** : **Outils de développement → Actions → `foxcat_energy.send_daily_report`** envoie le bilan tout de suite, même si l'interrupteur est coupé. Le capteur **« Bilan du soir • Dernier envoi »** indique le résultat (IA ou texte, graphique, erreur éventuelle).
+
+L'agent IA reçoit uniquement les chiffres agrégés de la journée. Le graphique est enregistré dans `config/www/foxcat/` (les trois derniers jours sont conservés) et affiché par l'application via `/local/foxcat/…`. Si le dossier `www` n'existait pas au démarrage de Home Assistant, redémarrez-le une fois. Retour arrière : coupez l'interrupteur « Bilan du soir sur le téléphone » (aucune autre fonction n'en dépend).
+
 ### Conseil météo (1.7.707)
 
 1. Dans **Configurer → Prévisions et IA**, choisissez l'**Entité météo (conseil)**, puis **« Enregistrer et quitter »**. Les capteurs apparaissent dans l'appareil **Prévisions et IA** : *Météo • Conseil du jour*, *Conseil boiler*, *Conseil machines*, *Conseil chauffage* et *Fiabilité du conseil (30 jours)*. FoxCat relit la prévision toutes les 15 minutes.
@@ -586,6 +598,9 @@ Sauvegardez vos réglages avant d'expérimenter. Dans **Outils de développement
 | La prise du lave-linge se coupe toute seule au démarrage | Démarrage détecté hors heure (garde-fou « prise toujours alimentée ») | Normal : elle se rallume à l'heure creuse ou avec « Démarrage utilisateur » ; sinon relevez « Puissance de début de cycle » si la veille dépasse 10 W, ou décochez l'option |
 | Machines allumées alors que le prix est haut, boiler coupé | Mode Backup actif (Internet coupé) | Vérifiez le capteur « Internet en ligne » ; rétablissez la connexion ou coupez l'interrupteur « Mode Backup si Internet coupé » |
 | « Météo • Conseil du jour » reste à « Pas de conseil » | Aucune entité météo choisie, entité sans prévision horaire ni quotidienne, prévision de plus de 3 h, ou interrupteur « Conseil météo (consultatif) » coupé | Choisissez l'entité dans **Configurer → Prévisions et IA** ; vérifiez dans Outils de développement que `weather.get_forecasts` répond ; l'attribut `raison` du capteur donne la cause |
+| Pas de bilan du soir, ou « Échec » dans « Bilan du soir • Dernier envoi » | Service de notification absent ou mal écrit, application Companion déconnectée, interrupteur coupé | Lisez l'attribut `erreur` du capteur ; vérifiez le nom `notify.mobile_app_…` dans Outils de développement → Actions ; testez avec `foxcat_energy.send_daily_report` |
+| Le bilan arrive en texte simple, sans résumé IA | Agent IA non choisi, indisponible ou trop lent (30 s) : repli sur le texte à gabarit | Choisissez l'agent dans **Configurer → Prévisions et IA** ; l'attribut `source` du capteur indique « ia » ou « gabarit » |
+| Le bilan arrive sans graphique | Interrupteur « joindre le graphique » coupé, aucune donnée du jour, Pillow absent, ou dossier `config/www` absent au démarrage | Vérifiez l'interrupteur ; redémarrez Home Assistant si `www` vient d'être créé ; le texte part dans tous les cas |
 | Le boiler ne démarre pas en heures creuses alors que l'eau est tiède | Le report météo est activé et le soleil est prévu | Regardez l'attribut `report_detail` de « Conseil boiler » ; coupez l'interrupteur de report, ou montez le plancher de température |
 | Alerte critique « Boiler en surchauffe » alors que l'eau n'est pas si chaude | Sécurité réglée trop bas (avant la 1.7.709, boost et confort pouvaient la dépasser) | Relevez la sécurité à une valeur supportée par votre chauffe-eau ; boost et confort sont ramenés à « sécurité − 2 °C » |
 | Cycle anti-légionelle « Impossible » dans le Planificateur | Contrat sans heures creuses, boiler désactivé ou sécurité à moins de 2 °C de la consigne | Lisez la raison affichée ; relevez la sécurité (au moins 67 °C pour 65 °C) |

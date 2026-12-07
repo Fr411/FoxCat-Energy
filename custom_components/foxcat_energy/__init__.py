@@ -111,7 +111,14 @@ def _async_register_profile_services(hass: HomeAssistant) -> None:
     async def cancel_machine_program(call: ServiceCall) -> None:
         await _coordinator(hass).async_cancel_machine_program(call.data["machine_id"])
 
+    # FONCTION ASYNCHRONE : send_daily_report — Envoie le bilan du soir maintenant (test), sans tenir compte de l'interrupteur
+    async def send_daily_report(call: ServiceCall) -> None:
+        result = await _coordinator(hass).async_send_daily_report()
+        if not result.get("sent"):
+            raise HomeAssistantError(str(result.get("error") or "Bilan du soir non envoyé."))
+
     for service, handler, schema in (
+        ("send_daily_report", send_daily_report, vol.Schema({})),
         ("program_machine", program_machine, _PROGRAM_SCHEMA),
         ("cancel_machine_program", cancel_machine_program, _CANCEL_PROGRAM_SCHEMA),
     ):
@@ -130,7 +137,7 @@ def _async_register_profile_services(hass: HomeAssistant) -> None:
 
 # FONCTION : _async_remove_profile_services — Initialisation remove profile services
 def _async_remove_profile_services(hass: HomeAssistant) -> None:
-    for service in ("save_settings_profile", "load_settings_profile", "reset_settings", "program_machine", "cancel_machine_program"):
+    for service in ("save_settings_profile", "load_settings_profile", "reset_settings", "program_machine", "cancel_machine_program", "send_daily_report"):
         if hass.services.has_service(DOMAIN, service):
             hass.services.async_remove(DOMAIN, service)
 

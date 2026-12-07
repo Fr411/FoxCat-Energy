@@ -42,6 +42,23 @@ from .trading.virtual_assets.config import (
 _WEATHER_NOTICE = "Conseil, non appliqué"
 
 
+def _daily_report_state(d: dict[str, Any]) -> str:
+    last = d.get("daily_report") or {}
+    if not last:
+        return "Aucun envoi"
+    if last.get("sent"):
+        return f"Envoyé ({'IA' if last.get('source') == 'ia' else 'texte'}{', graphique' if last.get('chart') else ''})"
+    return "Échec"
+
+
+def _daily_report_attributes(d: dict[str, Any]) -> dict[str, Any]:
+    last = d.get("daily_report") or {}
+    return {
+        "envoye_le": last.get("at"), "source": last.get("source"), "graphique": last.get("chart"),
+        "titre": last.get("title"), "message": last.get("message"), "erreur": last.get("error") or None,
+    }
+
+
 def _weather_iso(value: Any) -> str | None:
     return value.isoformat() if hasattr(value, "isoformat") else None
 
@@ -258,6 +275,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         FoxCatValueSensor(c, "meteo_conseil_machines", "Météo • Conseil machines", "mdi:washing-machine", "ai", lambda d: d["weather"]["advice"].machines_code, attributes=_weather_machines_attributes),
         FoxCatValueSensor(c, "meteo_conseil_chauffage", "Météo • Conseil chauffage", "mdi:radiator", "ai", lambda d: d["weather"]["advice"].heating_code, attributes=_weather_heating_attributes),
         FoxCatValueSensor(c, "meteo_fiabilite", "Météo • Fiabilité du conseil (30 jours)", "mdi:target", "ai", lambda d: _weather_reliability_state(d), attributes=_weather_reliability_attributes),
+        FoxCatValueSensor(c, "bilan_soir_dernier", "Bilan du soir • Dernier envoi", "mdi:bell-check-outline", "ai", lambda d: _daily_report_state(d), attributes=lambda d: _daily_report_attributes(d)),
         FoxCatNumericSensor(c, "prix_actuel", "Prix dynamique actuel", "mdi:cash", "pricing", lambda d: d["prices"].get("current"), "€/kWh"),
         FoxCatNumericSensor(c, "prix_suivant", "Prix dynamique heure suivante", "mdi:cash-clock", "pricing", lambda d: d["prices"].get("next"), "€/kWh"),
         FoxCatNumericSensor(c, "prix_injection", "Prix dynamique de réinjection brut", "mdi:cash-plus", "pricing", lambda d: d["prices"].get("injection"), "€/kWh"),

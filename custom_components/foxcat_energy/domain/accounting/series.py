@@ -140,6 +140,18 @@ class ConsumptionSeries:
             ))
         return result
 
+    def profile(self, start: datetime, end: datetime) -> list[tuple[datetime, float, float, float, float]]:
+        """Profil physique ``(début, pv, maison, import, export)`` en kWh par quart d'heure dans ``[start, end)``.
+
+        Lecture seule, ajoutée pour le bilan du soir ; ``slots()`` reste inchangé.
+        """
+        low, high = int(start.timestamp()), int(end.timestamp())
+        tz = start.tzinfo
+        return [
+            (datetime.fromtimestamp(key, tz), r[_PV], r[_HOUSE], r[_IMP], r[_EXP])
+            for key, r in sorted((k, v) for k, v in self._slots.items() if low <= k < high)
+        ]
+
     def __len__(self) -> int:
         return len(self._slots)
 
