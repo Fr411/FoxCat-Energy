@@ -40,6 +40,17 @@ Comment procéder :
 - Commite ces fichiers sur la branche **avant** la fusion, dans le même lot de changements.
 - Si une partie n'a pas pu être vérifiée dans le code, dis-le dans la réponse au lieu de l'affirmer dans la documentation.
 
+## Dashboards : mise à jour systématique et version
+
+À chaque lot de changements, vérifie l'effet sur les dashboards et mets-les à jour **avant de conclure** (la visualisation reflète le moteur, LOI 2) :
+
+1. **Mise à jour.** Toute entité, tout libellé ou toute fonction visible ajouté, renommé ou retiré est répercuté dans les dashboards **tablette et mobile** (`custom_components/foxcat_energy/dashboard/versions/`). Si rien ne change côté dashboards, dis-le dans la réponse.
+2. **Nouvelle version à chaque modification.** Ne modifie plus en place une version de dashboard déjà publiée : copie `dashboard_vX.Y.Z.yaml` et `dashboard_mobile_vX.Y.Z.yaml` vers la version suivante, puis modifie les copies. Tablette et mobile portent **le même numéro**. Crée `manifest_vX.Y.Z.json` et `manifest_mobile_vX.Y.Z.json` (`dashboard_version`, `name`, `variant`, `recommended: true`).
+3. **Filigrane de l'Accueil.** Le pied de la page d'accueil (tablette et mobile) affiche en filigrane `MOTEUR <version du moteur en marche> · DASHBOARD <TABLETTE|MOBILE> <version du dashboard>`. La version du moteur est lue sur l'entité `[[foxcat:diagnostic.engine_version]]` ; celle du dashboard est écrite dans le fichier et mise à jour à chaque nouvelle version.
+4. **Tout doit concorder.** `const.py` (`VERSION`) = `manifest.json` (`version`) ; version du dashboard = nom du fichier = manifeste = filigrane. Aucun numéro de version en dur dans les libellés visibles. `tests/test_version_concordance.py` le vérifie : lance-le.
+5. **Documentation.** Mentionne la version de dashboard dans `CHANGELOG.md`, `readme.md`, `MANUEL.md` et `JOURNAL_VERSIONS.md`, et rappelle qu'un dashboard déjà installé garde l'ancien affichage tant qu'il n'est pas régénéré.
+6. Si le rendu n'a pas pu être vérifié dans un navigateur, dis-le dans la réponse au lieu de l'affirmer.
+
 ## Fichiers obsolètes
 
 Ne supprime pas les fichiers inutiles : déplace-les avec `git mv` dans `trash/` et ajoute une ligne dans `trash/LISEZMOI.md` (nom du fichier et raison).
