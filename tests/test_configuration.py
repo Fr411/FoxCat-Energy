@@ -680,6 +680,12 @@ class DashboardAndProfileTests(unittest.TestCase):
         }
         # Les rôles « settings.* » sont générés par des boucles du registre (réglages et interrupteurs).
         roles |= {f"settings.{key}" for key in (*NUMBER_DEFINITIONS, *SWITCH_DEFINITIONS)}
+        # Les rôles « accounting.appliance.* » sont aussi générés par une boucle du registre.
+        roles |= {
+            f"accounting.appliance.{appliance}.{period}_today"
+            for appliance in ("boiler", "washer", "dryer", "dishwasher")
+            for period in ("hp", "hc")
+        }
         versions_directory = COMPONENT_PATH / "dashboard" / "versions"
         for filename, variant, minimum_views in (
             ("dashboard_v1.8.0.yaml", "tablet", 10),
