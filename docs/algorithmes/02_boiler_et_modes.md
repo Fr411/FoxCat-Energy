@@ -182,3 +182,17 @@ Utilisée uniquement par `modes/dynamic.py` (ancien mode dynamique, non routé).
 - `tests/test_boiler_hc_failback.py` : démarrage HC avec et sans attente du failback pour `evaluate_eco` (3 cas) et pour `evaluate_ecs_solar` (module inatteignable).
 - `tests/test_dynamic_analysis.py` : un appel à `evaluate_mode` (mode Confort).
 - **Non couverts** : étapes 5 à 9 et 11 d'`evaluate_eco` (HP, cycle minimum, boost, solar_full), `evaluate_dynamic_boiler_v2`, `ecs_last_departure` en dehors du cas testé, `protected_cycle_boiler_allowed*`.
+
+## 11. Profil thermique appris (1.7.716, observation seule)
+
+> Source : `domain/engine/boiler_profile.py` (`BoilerProfileLearner`), appelé par `_record_boiler_profile` (`runtime/coordinator.py`). **Ne commande rien** : le failback (§ 4.1) continue d'utiliser `boiler_heat_rate_c_per_h` et `boiler_cool_rate_c_per_h`.
+
+Chaque trame réseau (et événement de télémétrie) fournit température, puissance et état du boiler. Échantillons plus proches que 20 s ignorés ; sonde absente, illisible ou hors 5–100 °C : le flux est réinitialisé, rien n'est appris ; trou de plus de 15 min : le segment est coupé.
+
+| Segment | Condition de retenue | Mesure |
+|---|---|---|
+| Chauffe (boiler allumé, puissance ≥ 200 W) | ≥ 10 min, ≥ 2 °C gagnés, puissance moyenne ≥ 200 W, aucun puisage | `rate_c_h = ΔT ÷ h`, `per_kw = rate ÷ kW moyen`, `volume = Wh injectés ÷ (1,163 × ΔT)` (retenu entre 50 et 1 000 L) |
+| Repos | ≥ 30 min (début 15 min après la fin d'une chauffe), température qui ne remonte pas, aucun puisage, perte ≤ 5 °C/h | `loss_c_h = −ΔT ÷ h` |
+| Puisage | chute ≥ 1 °C dans une fenêtre glissante de 10 min | °C perdus cumulés par heure ; moyenne des 14 derniers jours observés au moins 12 h |
+
+Les 40 derniers segments de chaque type sont conservés ; la valeur exposée est la **médiane**. État : `AUCUNE_DONNEE`, `APPRENTISSAGE`, puis `PRET` à 5 chauffes et 5 repos retenus. Persistance : clé `boiler_profile` du stockage ; un segment en cours n'est jamais repris. Tests : `tests/test_boiler_profile.py`.

@@ -198,6 +198,7 @@ from ..domain.loads import machine_mode as mmode
 from ..domain.loads.machines import MachineDefinition, machine_allowed, machine_definitions, schedule_boundaries
 from ..domain.loads.machine_cycle import MachineCycleManager
 from ..domain.loads.machine_learning import MachineLearningRecorder
+from ..domain.engine.boiler_profile import BoilerProfileLearner
 from .energy_bus import EnergyBus
 from .inverter_core import InverterCore, pri_mode_allowed
 from ..domain.accounting import EnergyAccounting
@@ -273,6 +274,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # V1.6.152 : collecte passive des signatures machines. Cette couche ne
         # participe à aucune décision EMS/PRI et n'agit sur aucun équipement.
         self.machine_learning = MachineLearningRecorder()
+        # Profil thermique du boiler : observation seule, ne commande rien (LOI 1).
+        self.boiler_profile = BoilerProfileLearner()
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.core_state: dict[str, Any] = {
             "phase": PHASE_ACQUISITION,
@@ -662,6 +665,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.virtual_assets.reconfigure({**self.config, **self.settings})
             self.virtual_assets.restore_state(stored.get("virtual_assets"))
             self.machine_learning.restore(stored.get("machine_learning"))
+            self.boiler_profile.restore(stored.get("boiler_profile"))
             self.heating_applied_c = heating_logic.clamp_applied(stored.get("heating_applied_c"))
             self.heating_setpoint_tracks = {
                 str(entity_id): track
@@ -813,6 +817,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "accounting": self.accounting.dump(),
                 "virtual_assets": self.virtual_assets.dump_state(),
                 "machine_learning": self.machine_learning.dump(),
+                "boiler_profile": self.boiler_profile.dump(),
                 "price_backup": self.price_backup,
                 "connectivity": self.connectivity.dump(),
                 "backup_state": self.backup_state,
@@ -1279,6 +1284,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # La collecte machine est alimentée par la même photographie réseau,
             # mais reste strictement observatrice.
             self._record_machine_learning(snapshot=snapshot, now=pulse_at, source="GRID_FRAME")
+            self._record_boiler_profile(snapshot, pulse_at)
             machine_context = self._machine_bus_context(pulse_at)
             self.energy_bus.on_grid_frame(
                 frame_id, pulse_at, source=entity_id, frame_serial=frame_serial,
@@ -1366,6 +1372,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = dt_util.now()
         snapshot = self.snapshot()
         self._record_machine_learning(snapshot=snapshot, now=now, source="TELEMETRY_EVENT")
+        self._record_boiler_profile(snapshot, now)
         self.async_set_updated_data(self._build_data(snapshot))
         # Garde-fou « prise toujours alimentée » : seul ajout actif de ce gestionnaire (sans effet si aucune machine concernée).
         if any(machine.socket_always_on for machine in self.controllable_machines):
@@ -4031,6 +4038,17 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._learning_save_task is None or self._learning_save_task.done():
             self._learning_save_task = self.hass.async_create_task(self._async_save())
 
+    # MÉTHODE : FoxCatEnergyCoordinator._record_boiler_profile — Observe le boiler pour apprendre son profil thermique
+    def _record_boiler_profile(self, snapshot: EnergySnapshot, now: datetime) -> None:
+        """Observation seule : aucune décision, aucune commande ; une erreur ne gêne jamais la régulation."""
+        try:
+            if self.boiler_profile.observe(
+                now=now, temp_c=snapshot.boiler_temp_c, power_w=snapshot.boiler_power_w, boiler_on=bool(snapshot.boiler_on)
+            ):
+                self._schedule_learning_save()
+        except Exception:  # noqa: BLE001 - l'apprentissage ne doit jamais empêcher le moteur de réguler
+            _LOGGER.debug("Profil boiler : observation ignorée", exc_info=True)
+
     # MÉTHODE : FoxCatEnergyCoordinator._record_machine_learning — Observe les machines sans modifier leur machine à états.
     def _record_machine_learning(
         self, *, snapshot: EnergySnapshot, now: datetime, source: str
@@ -6187,6 +6205,7 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
             "prices": prices,
             "economic": economic,
             "boiler_thermal": self._boiler_thermal_view(snap),
+            "boiler_profile": self.boiler_profile.view(),
             "status_summary": {
                 "mode": self.settings.get("mode", MODE_ECO),
                 "network_policy": self.settings.get("network_policy", NETWORK_POLICY_COMPENSATION),
