@@ -202,6 +202,7 @@ from .energy_bus import EnergyBus
 from .inverter_core import InverterCore, pri_mode_allowed
 from ..domain.accounting import EnergyAccounting
 from ..domain.accounting.series import ConsumptionSeries
+from ..domain.accounting.twin import NoFoxCatTwin
 from ..domain import daily_report as report_logic
 from ..domain.tariff.compare import compare_tariffs, window_bounds
 from ..domain.tariff.grid_costs import GridCosts
@@ -488,6 +489,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._loaded_existing_state = False
         self.accounting = EnergyAccounting()
         self.series = ConsumptionSeries()
+        # Jumeau « sans FoxCat » : facture si les appareils tournaient sans règles (observateur pur).
+        self.no_foxcat_twin = NoFoxCatTwin()
         # Bilan du soir : dernier envoi (affiché par un capteur) et jour déjà traité (anti-doublon).
         self.daily_report_last: dict[str, Any] = {}
         self._daily_report_last_day = ""
@@ -658,6 +661,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._entry_options_snapshot = option_settings
             reconcile_boiler_temperatures(self.settings)
             self.accounting.restore(stored.get("accounting"))
+            self.no_foxcat_twin.restore(stored.get("no_foxcat_twin"))
             self._al_last_done = stored.get("antilegionella_last_done_at") or None
             self.virtual_assets.reconfigure({**self.config, **self.settings})
             self.virtual_assets.restore_state(stored.get("virtual_assets"))
@@ -811,6 +815,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "antilegionella_last_done_at": self._al_last_done,
                 "entry_option_settings": self._entry_options_snapshot,
                 "accounting": self.accounting.dump(),
+                "no_foxcat_twin": self.no_foxcat_twin.dump(),
                 "virtual_assets": self.virtual_assets.dump_state(),
                 "machine_learning": self.machine_learning.dump(),
                 "price_backup": self.price_backup,
@@ -1880,6 +1885,57 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "inverter_power_w": inverter_power,
             },
         )
+
+    # MÉTHODE : FoxCatEnergyCoordinator._process_no_foxcat_twin — Jumeau « sans FoxCat » : appareils sans règles
+    def _process_no_foxcat_twin(self, snapshot: EnergySnapshot, appliances: list[dict[str, Any]]) -> bool:
+        """Alimente le jumeau « sans FoxCat » (observateur, jamais bloquant pour la régulation).
+
+        Un appareil est « piloté » quand la régulation est active hors mode Manuel (et, pour une machine,
+        en gestion automatique). Sinon il tourne à l'identique dans le jumeau (économie nulle).
+        """
+        try:
+            driving = bool(self.settings.get("regulation_active")) and str(self.settings.get("mode")) != MODE_MANUAL
+            thermal = self._boiler_thermal_view(snapshot)
+            boiler = {
+                "name": "Chauffe-eau",
+                "managed": driving,
+                "power_measured": bool(self.config.get(CONF_BOILER_POWER_SENSOR)),
+                "power_w": snapshot.boiler_power_w,
+                "temp_c": snapshot.boiler_temp_c,
+                "capacity_kwh_per_c": float(thermal.get("volume_l") or 0.0) * 1.163 / 1000.0,
+                "element_w": float(thermal.get("element_power_w") or 0.0),
+                "on_c": float(self.settings.get("boiler_temp_start_c", 43.0)),
+                "off_c": float(self.settings.get("boiler_temp_normal_c", 45.0)),
+            }
+            definitions = {m.machine_id: m for m in self.controllable_machines}
+            learning = self.machine_learning.view()
+            machines: list[dict[str, Any]] = []
+            for item in appliances:
+                machine = definitions.get(item.get("id"))
+                if machine is None:
+                    continue
+                deferred = item.get("deferred") or {}
+                duration_s = self._effective_cycle_minutes(machine) * 60.0
+                energy_wh = (learning.get(machine.machine_id) or {}).get("average_energy_wh_10")
+                if isinstance(energy_wh, (int, float)) and energy_wh > 0 and duration_s > 0:
+                    virtual_w = float(energy_wh) / (duration_s / 3600.0)
+                else:
+                    virtual_w = float(machine.nominal_power_w)
+                machines.append({
+                    "id": machine.machine_id,
+                    "name": machine.name,
+                    "managed": driving and bool(item.get("automatic")),
+                    "power_w": item.get("power_w"),
+                    "pending": bool(deferred.get("pending")),
+                    "since": deferred.get("since"),
+                    "protected": bool(item.get("cycle_active")),
+                    "virtual_power_w": virtual_w,
+                    "virtual_duration_s": duration_s,
+                })
+            return self.no_foxcat_twin.process(snapshot, self.prices(), boiler, machines)
+        except Exception:  # noqa: BLE001 - le jumeau ne doit jamais empêcher la régulation
+            _LOGGER.debug("Jumeau « sans FoxCat » : trame ignorée.", exc_info=True)
+            return False
 
     # MÉTHODE : FoxCatEnergyCoordinator._boiler_thermal_view — Modèle thermique physique du Boiler, destiné à l'arbitrage DYNAMIQUE
     def _boiler_thermal_view(self, snapshot: EnergySnapshot | None = None) -> dict[str, Any]:
@@ -3221,7 +3277,10 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 import_points=import_points,
                 export_points=export_points,
             )
-            if self.accounting.process(snapshot, self.prices(), accounting_appliances):
+            save_due = self.accounting.process(snapshot, self.prices(), accounting_appliances)
+            if self._process_no_foxcat_twin(snapshot, accounting_appliances):
+                save_due = True
+            if save_due:
                 self.hass.async_create_task(self._async_save())
             if self.series.process(snapshot, virtual_prices):
                 self._series_store.async_delay_save(self.series.dump, SERIES_SAVE_DELAY_S)
@@ -6196,6 +6255,7 @@ Cherche une fenêtre solaire exploitable avant la prochaine échéance énergét
                 "economic_decision": economic.get("decision", {}).get("label", "Indisponible"),
             },
             "accounting": self.accounting.view(),
+            "no_foxcat_twin": self.no_foxcat_twin.view(),
             "daily_report": dict(self.daily_report_last),
             "tariff_comparison": self._tariff_comparison(),
             "virtual_assets": self.virtual_assets.view(),

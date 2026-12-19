@@ -656,12 +656,14 @@ class DashboardAndProfileTests(unittest.TestCase):
         self.assertIn("1.8.0", available_dashboard_versions(versions_directory, "mobile"))
         self.assertIn("1.9.0", available_dashboard_versions(versions_directory))
         self.assertIn("1.9.1", available_dashboard_versions(versions_directory))
-        self.assertEqual(recommended_dashboard_version(versions_directory), "1.9.1")
+        self.assertIn("1.9.2", available_dashboard_versions(versions_directory))
+        self.assertEqual(recommended_dashboard_version(versions_directory), "1.9.2")
         self.assertIn("1.9.0", available_dashboard_versions(versions_directory, "mobile"))
         self.assertIn("1.9.1", available_dashboard_versions(versions_directory, "mobile"))
+        self.assertIn("1.9.2", available_dashboard_versions(versions_directory, "mobile"))
         self.assertEqual(
             recommended_dashboard_version(versions_directory, "mobile"),
-            "1.9.1",
+            "1.9.2",
         )
 
     def test_dashboard_v180_tablet_and_mobile_are_portable(self) -> None:
