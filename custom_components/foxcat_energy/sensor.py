@@ -347,6 +347,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         FoxCatSavingsSensor(c, "economiser_foxcat_jour", "💰 Économiser avec FoxCat Energy • Aujourd’hui", "today"),
         FoxCatSavingsSensor(c, "economiser_foxcat_mois", "💰 Économiser avec FoxCat Energy • Ce mois", "month"),
         FoxCatSavingsSensor(c, "economiser_foxcat_annee", "💰 Économiser avec FoxCat Energy • Cette année", "year"),
+        FoxCatNoFoxCatTwinSensor(c, "economie_reelle_foxcat_jour", "🧮 Économie réelle FoxCat (comparée à « sans FoxCat ») • Aujourd’hui", "today"),
+        FoxCatNoFoxCatTwinSensor(c, "economie_reelle_foxcat_mois", "🧮 Économie réelle FoxCat (comparée à « sans FoxCat ») • Ce mois", "month"),
+        FoxCatNoFoxCatTwinSensor(c, "economie_reelle_foxcat_annee", "🧮 Économie réelle FoxCat (comparée à « sans FoxCat ») • Cette année", "year"),
         FoxCatTariffComparisonSensor(c, "comparateur_tarifs_jour", "⚖️ Comparateur de tarifs • Aujourd’hui", "today"),
         FoxCatTariffComparisonSensor(c, "comparateur_tarifs_mois", "⚖️ Comparateur de tarifs • Ce mois", "month"),
         FoxCatGridCostsSensor(c, "couts_reseau_mois", "🔌 Coûts réseau • Ce mois"),
@@ -799,6 +802,82 @@ class FoxCatSavingsSensor(FoxCatEntity, SensorEntity):
                 "(prix d'achat − valeur de réinjection). Décalage = kWh réseau × (prix de référence "
                 "− prix payé), référence = HP en bi-horaire, moyenne du jour en dynamique. "
                 "Part solaire estimée au niveau de la maison. Batterie, VE et peak shaving non inclus."
+            ),
+        }
+
+
+class FoxCatNoFoxCatTwinSensor(FoxCatEntity, SensorEntity):
+    """Économie mesurée contre un jumeau « sans FoxCat » : mêmes besoins, appareils sans règles.
+
+    État : coût du jumeau − coût réel (€). Attributs : les deux factures, les kWh achetés et
+    réinjectés dans chaque monde, l'énergie des appareils et l'écart de chaleur du ballon.
+    Le calcul est fait par le moteur (``domain/accounting/twin.py``) ; ce capteur ne fait que le lire.
+    """
+
+    _attr_native_unit_of_measurement = "€"
+
+    # MÉTHODE : FoxCatNoFoxCatTwinSensor.__init__ — méthode spéciale __init__
+    def __init__(self, coordinator, key: str, name: str, period: str):
+        super().__init__(coordinator, key, name, "mdi:scale-balance", "accounting")
+        self._period = period
+
+    def _view(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get("no_foxcat_twin", {}) or {}
+
+    def _bucket(self) -> dict[str, Any]:
+        return self._view().get(self._period, {}) or {}
+
+    # MÉTHODE : FoxCatNoFoxCatTwinSensor.native_value — Native value
+    @property
+    def native_value(self) -> float | None:
+        bucket = self._bucket()
+        return round(float(bucket["saving_eur"]), 2) if "saving_eur" in bucket else None
+
+    # MÉTHODE : FoxCatNoFoxCatTwinSensor.extra_state_attributes — Extra state attributes
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        b = self._bucket()
+        view = self._view()
+
+        def r(key: str, digits: int = 2) -> float:
+            return round(float(b.get(key, 0.0) or 0.0), digits)
+
+        gap = (view.get("boiler") or {}).get("stock_gap_kwh")
+        return {
+            "facture_reelle_eur": r("real_cost_eur"),
+            "facture_sans_foxcat_eur": r("twin_cost_eur"),
+            "achat_reel_kwh": r("real_import_kwh"),
+            "achat_sans_foxcat_kwh": r("twin_import_kwh"),
+            "reinjection_reelle_kwh": r("real_export_kwh"),
+            "reinjection_sans_foxcat_kwh": r("twin_export_kwh"),
+            "chauffe_eau_reel_kwh": r("boiler_real_kwh"),
+            "chauffe_eau_sans_foxcat_kwh": r("boiler_twin_kwh"),
+            "machines_reel_kwh": r("machines_real_kwh"),
+            "machines_sans_foxcat_kwh": r("machines_twin_kwh"),
+            "par_appareil_kwh": {
+                (a.get("name") or aid): {
+                    "reel": round(float(a.get("real_kwh", 0.0) or 0.0), 2),
+                    "sans_foxcat": round(float(a.get("twin_kwh", 0.0) or 0.0), 2),
+                }
+                for aid, a in (b.get("appliances") or {}).items()
+            },
+            "heures_valorisees": r("priced_hours"),
+            "heures_sans_prix_achat": r("unpriced_hours"),
+            "heures_sans_prix_reinjection": r("unknown_export_price_hours"),
+            "ballon_ecart_chaleur_kwh": round(float(gap), 2) if isinstance(gap, (int, float)) else None,
+            "ballon_sans_foxcat_temperature_c": (
+                round(float(t), 1) if isinstance((t := (view.get("boiler") or {}).get("twin_temp_c")), (int, float)) else None
+            ),
+            "depuis": view.get("since"),
+            "methode": (
+                "Jumeau « sans FoxCat » : mêmes besoins, appareils sans règles. Machine retardée : le cycle "
+                "aurait démarré au lancement par l'utilisateur. Chauffe-eau : thermostat classique (reprise à la "
+                "température de reprise, arrêt à la température de confort), sans prix ni soleil, avec la chaleur "
+                "réellement puisée. Facture recalculée à chaque trame : achat × prix d'achat − réinjection × "
+                "valeur de réinjection. Économie = facture sans FoxCat − facture réelle. Appareil non piloté "
+                "(régulation arrêtée, mode Manuel, gestion manuelle) ou sans donnée : identique dans les deux "
+                "mondes. Batterie, VE, écrêtage et bridage onduleur non inclus. ballon_ecart_chaleur_kwh > 0 : "
+                "le ballon réel garde plus de chaleur que celui sans FoxCat."
             ),
         }
 

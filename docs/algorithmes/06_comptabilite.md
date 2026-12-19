@@ -110,6 +110,34 @@ Capteurs : jour, mois, année ; attributs : solaire absorbé (€ et kWh), déca
 
 **Lecture à garder en tête** : c'est une attribution *par hypothèse*, pas une mesure contrefactuelle. Tout kWh réseau d'un appareil géré, consommé moins cher que la référence, est compté comme économie, même si l'utilisateur l'aurait fait à ce moment-là sans FoxCat ; la part solaire est la moyenne de la maison.
 
+## 5 bis. « Économie réelle FoxCat » : jumeau « sans FoxCat » (1.7.716)
+
+> Source : `domain/accounting/twin.py` (module pur), `_process_no_foxcat_twin` dans `runtime/coordinator.py`. Tests : `tests/test_jumeau_sans_foxcat.py`.
+
+Ajouté **à côté** du § 5 (rien n'y est changé). Question posée : quelle facture aurait-on payée si FoxCat n'était pas là et que les appareils tournaient sans règles ? À chaque trame valide :
+
+```text
+piloté   = régulation active ET mode ≠ Manuel (machine : en plus, gestion automatique)
+machine retardée (deferred.pending) → cycle virtuel dès « since » (instant où l'utilisateur l'a lancée)
+    puissance = énergie moyenne apprise (10 cycles) ÷ durée effective, sinon puissance nominale
+    le cycle réel qui suit la libération est retiré du jumeau (déjà joué) ; fin du retrait : fin du cycle réel,
+    ou 6 h après la libération sans cycle
+chauffe-eau : C = volume × 1,163 / 1000 kWh/°C
+    demande = énergie de chauffe réelle − C × (T réelle − T réelle précédente)      (signée : somme exacte)
+    thermostat : marche si T virtuelle < reprise (boiler_temp_start_c), arrêt à ≥ confort (boiler_temp_normal_c)
+    énergie jumeau = min(puissance résistance × dt, C × (confort − T virtuelle) + demande) si marche
+    T virtuelle += (énergie jumeau − demande) ÷ C
+réseau jumeau (W) = (import − export) réel + Σ (puissance jumeau − puissance réelle) des appareils
+coût = import × prix d'achat − export × valeur de réinjection (valeur inconnue = 0)
+économie = coût jumeau − coût réel        (jour, mois, année, cumul)
+```
+
+Repli identique (économie nulle pour l'appareil) : non piloté, machine non retardée, sonde du ballon hors 1–99 °C, pas de capteur de puissance du boiler, volume ou puissance de résistance nuls. Sans prix d'achat, la trame n'est pas valorisée (`unpriced_hours`). Intégration identique au ledger (rectangle, trou ≤ 1 h, arrêt de HA jamais intégré). Écart de chaleur `C × (T réelle − T virtuelle)` publié : positif = le ballon réel garde plus de chaleur. Identité vérifiée par test : énergie jumeau + écart = énergie réelle.
+
+Non rejoués : batterie, VE, écrêtage, bridage onduleur (PRI). Une machine dont la prise est coupée hors fenêtre sans l'option « prise toujours alimentée » n'indique pas l'heure de son lancement : elle compte à l'identique. Les pertes du ballon virtuel sont celles du ballon réel.
+
+Capteurs : `economie_reelle_foxcat_jour|mois|annee` (rôles `pricing.real_savings_today|month|year`), attributs : factures réelle et sans FoxCat, kWh achetés / réinjectés dans chaque monde, énergie chauffe-eau et machines, détail par appareil, heures sans prix, écart de chaleur du ballon, méthode. Persistance : clé `no_foxcat_twin` du store principal (schéma 1).
+
 ## 6. Persistance et rollover
 
 - Format `schema: 2` ; migration automatique des anciens stores (≤ 1.6.157 : `export_value_eur` brut devient revenu/coût).
