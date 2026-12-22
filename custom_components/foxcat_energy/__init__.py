@@ -5,7 +5,7 @@ from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
 from .device_cleanup import async_remove_obsolete_devices
@@ -28,6 +28,7 @@ _PROGRAM_SCHEMA = vol.Schema(
     }
 )
 _CANCEL_PROGRAM_SCHEMA = vol.Schema({vol.Required("machine_id"): str})
+_ASK_FOXY_SCHEMA = vol.Schema({vol.Required("question"): str})
 
 
 # FONCTION : _profile_directory — Profile directory
@@ -117,6 +118,13 @@ def _async_register_profile_services(hass: HomeAssistant) -> None:
         if not result.get("sent"):
             raise HomeAssistantError(str(result.get("error") or "Bilan du soir non envoyé."))
 
+    # FONCTION ASYNCHRONE : ask_foxy — Question à Foxy, la réponse revient à l'appelant
+    async def ask_foxy(call: ServiceCall) -> dict:
+        return await _coordinator(hass).async_ask_foxy(call.data["question"])
+
+    if not hass.services.has_service(DOMAIN, "ask_foxy"):
+        hass.services.async_register(DOMAIN, "ask_foxy", ask_foxy, schema=_ASK_FOXY_SCHEMA, supports_response=SupportsResponse.ONLY)
+
     for service, handler, schema in (
         ("send_daily_report", send_daily_report, vol.Schema({})),
         ("program_machine", program_machine, _PROGRAM_SCHEMA),
@@ -137,7 +145,7 @@ def _async_register_profile_services(hass: HomeAssistant) -> None:
 
 # FONCTION : _async_remove_profile_services — Initialisation remove profile services
 def _async_remove_profile_services(hass: HomeAssistant) -> None:
-    for service in ("save_settings_profile", "load_settings_profile", "reset_settings", "program_machine", "cancel_machine_program", "send_daily_report"):
+    for service in ("save_settings_profile", "load_settings_profile", "reset_settings", "program_machine", "cancel_machine_program", "send_daily_report", "ask_foxy"):
         if hass.services.has_service(DOMAIN, service):
             hass.services.async_remove(DOMAIN, service)
 

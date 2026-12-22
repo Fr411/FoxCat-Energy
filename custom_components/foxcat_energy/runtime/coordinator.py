@@ -203,6 +203,7 @@ from .inverter_core import InverterCore, pri_mode_allowed
 from ..domain.accounting import EnergyAccounting
 from ..domain.accounting.series import ConsumptionSeries
 from ..domain import daily_report as report_logic
+from ..domain import foxy as foxy_logic
 from ..domain.tariff.compare import compare_tariffs, window_bounds
 from ..domain.tariff.grid_costs import GridCosts
 from ..domain.tariff.valuation import billed_peak_kw, monthly_peak_kw
@@ -490,6 +491,8 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.series = ConsumptionSeries()
         # Bilan du soir : dernier envoi (affiché par un capteur) et jour déjà traité (anti-doublon).
         self.daily_report_last: dict[str, Any] = {}
+        # Foxy : derniers échanges, en mémoire seulement (oubliés au redémarrage).
+        self._foxy_history: list[tuple[str, str]] = []
         self._daily_report_last_day = ""
         self.virtual_assets = setup_virtual_assets({**self.config, **self.settings})
 
@@ -5908,6 +5911,34 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             facts, profile, notify=notify, ai_call=ai_call, chart_writer=chart_writer, installation=self.installation_name,
         )
         return remember(result.as_dict())
+
+    # MÉTHODE : FoxCatEnergyCoordinator.async_ask_foxy — Question à Foxy : situation du moteur envoyée à l'AI Task
+    async def async_ask_foxy(self, question: str) -> dict[str, Any]:
+        """Lecture seule : répond à une question, ne commande aucun appareil."""
+        question = foxy_logic.clean_question(question)
+        if not question:
+            return {"reponse": "Posez-moi une question sur la maison.", "source": "moteur"}
+        data = self.data or self._build_data()
+        current = foxy_logic.speak(data)["message"]
+        ai_entity = self.config.get(CONF_AI_TASK)
+        if not ai_entity or not self.hass.services.has_service("ai_task", "generate_data"):
+            return {"reponse": f"{current} Pour discuter, choisissez un agent IA (AI Task) dans les options FoxCat, menu « Prévisions et IA ».", "source": "moteur"}
+        prompt = foxy_logic.build_prompt(question, foxy_logic.facts(data), self._foxy_history, self.installation_name)
+        try:
+            async with asyncio.timeout(foxy_logic.AI_TIMEOUT_S):
+                response = await self.hass.services.async_call(
+                    "ai_task", "generate_data",
+                    {"entity_id": ai_entity, "task_name": "FoxCat - Question à Foxy", "instructions": prompt},
+                    blocking=True, return_response=True,
+                )
+            answer = foxy_logic.sanitize_answer(response.get("data") if isinstance(response, dict) else None)
+        except Exception as err:  # noqa: BLE001 - l'IA est facultative
+            _LOGGER.warning("Foxy : l'IA n'a pas répondu (%s)", err)
+            answer = None
+        if answer is None:
+            return {"reponse": f"L’IA ne répond pas pour le moment. Voici ce que je fais : {current}", "source": "moteur"}
+        self._foxy_history = [*self._foxy_history, (question, answer)][-foxy_logic.HISTORY_MAX:]
+        return {"reponse": answer, "source": "ia"}
 
     # MÉTHODE : FoxCatEnergyCoordinator.async_analyze_solar — traitement asynchrone : analyze solar
     async def async_analyze_solar(self, analysis_type: str = "RÉÉVALUATION MANUELLE") -> None:

@@ -493,6 +493,15 @@ N'oubliez pas **« Enregistrer et quitter »**.
 
 ---
 
+### Foxy (1.7.716, essai)
+
+1. Dans **Configurer → Prévisions et IA**, choisissez l'agent IA (AI Task). Sans lui, Foxy n'affiche que la phrase du moteur.
+2. Redémarrez Home Assistant : le capteur « Foxy » et le service `foxcat_energy.ask_foxy` apparaissent.
+3. Pour la voir en 3D : ajoutez la ressource (module) `https://cdn.jsdelivr.net/gh/Fr411/FoxCat-Energy@<commit>/tools/foxy-essai/foxy-card.js`, puis une carte `custom:foxcat-foxy-card` sur une vue de test. Il faut un accès à Internet.
+4. Touchez Foxy, écrivez votre question, envoyez. Elle conseille, elle ne commande rien.
+
+Retour arrière : supprimez la vue et la ressource.
+
 ## 10. Activer la régulation, étape par étape
 
 Procédez **progressivement**, en observant à chaque étape.

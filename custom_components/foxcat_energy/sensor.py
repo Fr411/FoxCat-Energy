@@ -20,6 +20,7 @@ from .const import (
 )
 from .runtime.coordinator import FoxCatEnergyCoordinator
 from .devices_layout import HUB_DEVICE
+from .domain import foxy as foxy_logic
 from .entity import FoxCatEntity
 from .runtime.registry import registry_diagnostics
 from .trading.virtual_assets.config import (
@@ -275,6 +276,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         FoxCatValueSensor(c, "meteo_conseil_machines", "Météo • Conseil machines", "mdi:washing-machine", "ai", lambda d: d["weather"]["advice"].machines_code, attributes=_weather_machines_attributes),
         FoxCatValueSensor(c, "meteo_conseil_chauffage", "Météo • Conseil chauffage", "mdi:radiator", "ai", lambda d: d["weather"]["advice"].heating_code, attributes=_weather_heating_attributes),
         FoxCatValueSensor(c, "meteo_fiabilite", "Météo • Fiabilité du conseil (30 jours)", "mdi:target", "ai", lambda d: _weather_reliability_state(d), attributes=_weather_reliability_attributes),
+        FoxCatValueSensor(c, "foxy", "Foxy", "mdi:paw", "ai", lambda d: foxy_logic.speak(d)["humeur"], attributes=lambda d: {"foxcat_foxy": True, **foxy_logic.speak(d)}),
         FoxCatValueSensor(c, "bilan_soir_dernier", "Bilan du soir • Dernier envoi", "mdi:bell-check-outline", "ai", lambda d: _daily_report_state(d), attributes=lambda d: _daily_report_attributes(d)),
         FoxCatNumericSensor(c, "prix_actuel", "Prix dynamique actuel", "mdi:cash", "pricing", lambda d: d["prices"].get("current"), "€/kWh"),
         FoxCatNumericSensor(c, "prix_suivant", "Prix dynamique heure suivante", "mdi:cash-clock", "pricing", lambda d: d["prices"].get("next"), "€/kWh"),

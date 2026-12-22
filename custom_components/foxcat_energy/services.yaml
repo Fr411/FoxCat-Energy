@@ -72,3 +72,17 @@ send_daily_report:
   description: >-
     Envoie tout de suite le bilan de la journée sur le téléphone configuré (Prévisions et IA), pour le tester.
     L'interrupteur « Bilan du soir » n'est pas nécessaire ; l'interrupteur « joindre le graphique » est respecté.
+
+ask_foxy:
+  name: Demander à Foxy
+  description: >-
+    Pose une question à Foxy sur la maison. La situation mesurée par FoxCat est envoyée à l'agent IA (AI Task)
+    configuré ; la réponse est renvoyée à l'appelant. Aucun appareil n'est commandé.
+  fields:
+    question:
+      name: Question
+      description: Votre question (500 caractères au maximum).
+      required: true
+      example: "Puis-je lancer le lave-linge maintenant ?"
+      selector:
+        text:

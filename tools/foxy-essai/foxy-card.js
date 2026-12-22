@@ -1,5 +1,6 @@
 // Foxy, carte d'essai (renarde 3D) pour un dashboard Home Assistant.
-// Prototype hors intégration : ne lit ni ne commande aucune entité.
+// La bulle vient du capteur « Foxy » du moteur ; les questions passent par foxcat_energy.ask_foxy.
+// Lecture seule : la carte ne commande aucun appareil.
 // three.js n'est chargé qu'au premier affichage de la carte, pas sur les autres dashboards.
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
 let THREE;
@@ -223,7 +224,33 @@ const params=m=>({...BASE,...m[4]});
 
 class FoxCatFoxyCard extends HTMLElement {
   setConfig(config){this.config=config||{};this.current=this.current||0;}
-  set hass(_h){}
+  set hass(h){this._hass=h;this.sync();}
+  // La phrase et l'humeur viennent du moteur FoxCat (capteur « Foxy ») ; la carte ne calcule rien.
+  sync(){
+    if(!this.shadowRoot||!this._hass)return;
+    const st=this._hass.states;
+    if(!this._id||!st[this._id])this._id=Object.keys(st).find(k=>k.startsWith('sensor.')&&st[k].attributes.foxcat_foxy);
+    const a=this._id&&st[this._id].attributes;
+    const key=a?a.humeur+'|'+a.message:'absent';
+    if(key===this._key||this._busy||Date.now()<(this._hold||0))return;
+    this._key=key;
+    if(!a){this.say('Le moteur FoxCat de cette maison ne me parle pas encore : mettez FoxCat à jour.');return;}
+    const i=MOODS.findIndex(m=>m[0]===a.humeur);
+    this.choose(i<0?0:i,a.message);
+  }
+  say(text){this.shadowRoot.querySelector('.say').textContent=text;}
+  async ask(question){
+    question=question.trim();
+    if(!question||this._busy||!this._hass)return;
+    const mood=id=>MOODS.findIndex(m=>m[0]===id);
+    this._busy=true;this.choose(mood('reflechit'),'Je réfléchis…');
+    let text;
+    try{
+      const r=await this._hass.callWS({type:'call_service',domain:'foxcat_energy',service:'ask_foxy',service_data:{question},return_response:true});
+      text=r.response.reponse;this.choose(mood('explique'),text);
+    }catch(err){text='Je n’arrive pas à répondre : mettez FoxCat à jour, puis redémarrez Home Assistant.';this.choose(mood('triste'),text);}
+    this._busy=false;this._hold=Date.now()+60000;this._key=null;
+  }
   getCardSize(){return 10;}
   connectedCallback(){if(!this.shadowRoot)this.render();this.start();}
   disconnectedCallback(){this.stop();}
@@ -234,17 +261,25 @@ class FoxCatFoxyCard extends HTMLElement {
       canvas{display:block;width:100%;height:${Number(this.config.height)||430}px;cursor:pointer;touch-action:pan-y}
       .say{position:absolute;left:12px;top:12px;max-width:52%;background:#f8fafc;color:#0f172a;border-radius:16px 16px 16px 4px;padding:9px 12px;font-weight:600;font-size:14px;line-height:1.35}
       .sym{position:absolute;right:14%;top:14px;font-size:38px;font-weight:800;color:#fbbf24;font-style:normal}
+      .say{max-height:45%;overflow-y:auto}
+      form{display:flex;gap:8px;padding:10px 12px 0}
+      input{flex:1;min-width:0;font:inherit;font-size:16px;color:#f1f5f9;background:#ffffff10;border:1px solid #ffffff30;border-radius:999px;padding:9px 14px}
       .row{display:flex;gap:6px;overflow-x:auto;padding:10px 12px}
       button{flex:none;font:inherit;font-size:13px;color:#cbd5e1;background:#ffffff10;border:1px solid #ffffff24;border-radius:999px;padding:8px 13px;cursor:pointer}
       button[aria-pressed=true]{background:#38bdf8;color:#06121f;font-weight:700}
-    </style><ha-card><canvas aria-label="Foxy"></canvas><div class="say"></div><i class="sym"></i><div class="row"></div></ha-card>`;
+    </style><ha-card><canvas aria-label="Foxy"></canvas><div class="say"></div><i class="sym"></i>
+    <form><input type="text" maxlength="500" enterkeyhint="send" placeholder="Demandez à Foxy…" aria-label="Question à Foxy"><button type="submit">Envoyer</button></form>
+    <div class="row"></div></ha-card>`;
     const row=root.querySelector('.row');
-    MOODS.forEach((m,i)=>{const b=document.createElement('button');b.type='button';b.textContent=m[1];b.onclick=()=>this.choose(i);row.appendChild(b);});
-    this.choose(this.current);
+    const form=root.querySelector('form'),input=root.querySelector('input');
+    form.onsubmit=e=>{e.preventDefault();const q=input.value;if(!this._busy){input.value='';this.ask(q);}};
+    MOODS.forEach((m,i)=>{const b=document.createElement('button');b.type='button';b.textContent=m[1];b.onclick=()=>{this._hold=Date.now()+15000;this._key=null;this.choose(i);};row.appendChild(b);});
+    this.choose(this.current,'Coucou !');
+    this._key=null;this.sync();
   }
-  choose(i){this.current=i;const q=s=>this.shadowRoot.querySelector(s);
-    q('.say').textContent=MOODS[i][2];q('.sym').textContent=MOODS[i][3];
-    this.shadowRoot.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));}
+  choose(i,text){this.current=i;const q=s=>this.shadowRoot.querySelector(s);
+    if(text)q('.say').textContent=text;q('.sym').textContent=MOODS[i][3];
+    this.shadowRoot.querySelectorAll('.row button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));}
   async start(){
     if(this.renderer||this.loading)return;
     this.loading=true;
@@ -261,7 +296,7 @@ class FoxCatFoxyCard extends HTMLElement {
     const p=params(MOODS[this.current]);let seen=this.current,amp=1,yaw=-.12,x0=null,moved=0,w0=0;
     canvas.onpointerdown=e=>{x0=e.clientX;moved=0;};
     canvas.onpointermove=e=>{if(x0===null)return;yaw+=(e.clientX-x0)*.012;moved+=Math.abs(e.clientX-x0);x0=e.clientX;};
-    canvas.onpointerup=()=>{if(x0!==null&&moved<6)this.choose((this.current+1)%MOODS.length);x0=null;};
+    canvas.onpointerup=()=>{if(x0!==null&&moved<6){this.choose(MOODS.findIndex(m=>m[0]==='coucou'));this._hold=Date.now()+8000;this._key=null;this.shadowRoot.querySelector('input').focus();}x0=null;};
     canvas.onpointercancel=()=>x0=null;
     const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
     r.setAnimationLoop(ms=>{const t=calm?0:ms/1000,w=canvas.clientWidth,h=canvas.clientHeight;
