@@ -1,4 +1,8 @@
-# Changelog — FoxCat Energy V1.7.715
+# Changelog — FoxCat Energy V1.7.716
+
+## V1.7.716
+
+- **Foxy, première version (ajout).** Capteur « Foxy » : son état est une humeur, son attribut `message` une phrase écrite par le moteur selon ce qu'il fait (alerte, délestage, chauffe de l'eau, cycle protégé, onduleur limité, appareil en attente, surplus, achat). Service `foxcat_energy.ask_foxy` (réponse renvoyée à l'appelant) : la situation mesurée et les deux à quatre derniers échanges (en mémoire, oubliés au redémarrage) sont envoyés à l'agent AI Task configuré ; sans agent, en cas d'erreur ou après 30 s, la phrase du moteur est renvoyée. **Foxy ne commande aucun appareil et ne modifie aucune décision.** Confidentialité : puissances, prix, noms des appareils, titres d'alertes, bilan du jour et votre question partent chez le fournisseur de l'agent IA, uniquement quand vous posez une question. Carte d'essai (renarde 3D) : `tools/foxy-essai/foxy-card.js`, hors dashboards livrés (dashboards 1.9.1 inchangés). Tests : `tests/test_foxy.py`. Suite : 666 passés, 121 ignorés (référence : 660 / 121). **Non vérifié** : le câblage dans Home Assistant (capteur, service) et l'appel réel à l'IA.
 
 ## V1.7.715
 

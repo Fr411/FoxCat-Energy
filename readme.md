@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.715** |
+| Version de l'intégration | **1.7.716** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -321,6 +321,10 @@ Les tensions améliorent la précision du calcul ; elles **ne détectent pas** u
 - **Conseil météo (consultatif, V1.7.707).** Avec une entité `weather` choisie dans l'assistant (étape IA), FoxCat lit la prévision horaire (sinon quotidienne) et publie cinq capteurs « Météo • … » : conseil du jour (soleil prévu, ciel variable ou couvert, avec la courbe sur 36 h), conseil boiler (`ATTENDRE_LE_SOLEIL`, `CHAUFFER_EN_HC`, `PAS_DE_CONSEIL`), conseil machines (meilleur créneau solaire de 3 h sur 48 h), conseil chauffage et fiabilité. « Attendre le soleil » n'est conseillé que si le ciel est dégagé, que la production solaire estimée vaut au moins 2 fois l'énergie manquante du boiler et que la confiance atteint 60 % ; sinon FoxCat conseille de chauffer en HC ou ne donne pas de conseil. Sans prévision, ou si elle date de plus de 3 h, il n'y a aucun conseil. **Aucun module de décision ne lit ce conseil**, avec une seule exception, désactivée par défaut : l'interrupteur « Météo : reporter la chauffe réseau du boiler si soleil prévu (expérimental) » retarde le *démarrage* de la chauffe réseau en heures creuses (jamais une chauffe en cours, ni les sécurités, ni le solaire), seulement si l'eau est au-dessus d'un plancher réglable (38 °C par défaut), et il est ignoré en tarif dynamique. Un **journal de fiabilité** compare chaque soir la prévision du matin à la production réelle (ensoleillé, variable, couvert) et affiche le taux de réussite sur 30 jours, après 7 jours de mesures. Détail : [`CHANGELOG.md`](CHANGELOG.md).
 
 - **Bilan du soir sur le téléphone (V1.7.715, désactivé par défaut).** À l'heure réglée (18:30 par défaut), notification Android : chiffres du jour du ledger, résumé écrit par l'agent IA (AI Task) ou, à défaut, texte à gabarit, et graphique de la journée (production, consommation, achat réseau). Interrupteurs « Bilan du soir sur le téléphone » et « joindre le graphique », heure réglable, capteur « Dernier envoi », service `foxcat_energy.send_daily_report` pour tester. L'IA ne reçoit que des chiffres agrégés et ne commande rien ; tout échec (IA, graphique) retombe sur le texte sans bloquer l'envoi. Fiche : [`docs/algorithmes/11_bilan_du_soir.md`](docs/algorithmes/11_bilan_du_soir.md).
+
+### Foxy (1.7.716, première version)
+
+Le capteur « Foxy » porte une humeur et une phrase (`message`) décrivant ce que le moteur fait en ce moment. Le service `foxcat_energy.ask_foxy` répond à une question à partir de la situation mesurée, avec l'agent AI Task configuré, et retombe sur la phrase du moteur sans IA. Foxy ne commande rien. À chaque question, puissances, prix, noms des appareils, alertes, bilan du jour et question sont envoyés au fournisseur de l'agent IA. La carte 3D est un essai (`tools/foxy-essai/foxy-card.js`), absente des dashboards livrés.
 
 ## 15. Entités, appareils et services
 
