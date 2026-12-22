@@ -1,6 +1,8 @@
 // Foxy, carte d'essai (renarde 3D) pour un dashboard Home Assistant.
 // Prototype hors intégration : ne lit ni ne commande aucune entité.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
+// three.js n'est chargé qu'au premier affichage de la carte, pas sur les autres dashboards.
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
+let THREE;
 
 // ---- Expressions : une seule liste de réglages par humeur ----
 const BASE={eye:1,eyeS:1,wink:0,happy:0,sleep:0,browY:0,browA:0,mw:.13,smile:.5,open:0,round:0,ears:0,tilt:0,pitch:0,
@@ -243,8 +245,13 @@ class FoxCatFoxyCard extends HTMLElement {
   choose(i){this.current=i;const q=s=>this.shadowRoot.querySelector(s);
     q('.say').textContent=MOODS[i][2];q('.sym').textContent=MOODS[i][3];
     this.shadowRoot.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));}
-  start(){
-    if(this.renderer)return;
+  async start(){
+    if(this.renderer||this.loading)return;
+    this.loading=true;
+    try{THREE=THREE||await import(THREE_URL);}
+    catch(err){this.shadowRoot.querySelector('.say').textContent='Impossible de charger la 3D (pas d’accès à Internet ?).';return;}
+    finally{this.loading=false;}
+    if(!this.isConnected||this.renderer)return;
     const canvas=this.shadowRoot.querySelector('canvas');
     let r;
     try{r=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});}
