@@ -1,4 +1,10 @@
-# Changelog — FoxCat Energy V1.7.716
+# Changelog — FoxCat Energy V1.7.717
+
+## V1.7.717
+
+- **Changement de comportement — marche forcée du boiler : arrêt à la température de consigne.** Règle demandée par le producteur : « L'utilisateur demande une marche forcée. Pas de chauffe au-delà de la température de consigne. Arrêt quand la température de consigne est atteinte. » **Avant** : la marche forcée durait jusqu'au retour manuel en automatique, à l'expiration (6 h par défaut) ou à la sécurité thermique ; l'arrêt à la consigne dépendait du seul thermostat (constaté sur l'installation : eau à 61,6 °C pour une consigne de 50 °C). **Maintenant** : dès que la sonde du boiler atteint « Température confort boiler », FoxCat coupe le boiler et repasse en automatique ; « Forcer la marche » est refusé, avec la raison affichée, si l'eau est déjà à la consigne. La vérification se fait à chaque trame et toutes les 15 s, donc aussi régulation coupée ou en mode Manuel.
+- **Inchangé** : boost solaire, cycle anti-légionelle, sécurité thermique, délestage, protection des machines, expiration des commandes forcées. Sonde illisible ou consigne invalide : comportement antérieur. Aucune ligne de logique supprimée. Dashboards 1.9.1 inchangés (aucune entité ni libellé modifié).
+- **Vérifié** : `tests/test_boiler_marche_forcee.py` (4 tests de la règle, 9 tests de branchement) ; suite complète 670 passés, 130 ignorés (référence avant modification : 666 passés, 121 ignorés). Les 9 tests de branchement demandent Home Assistant et sont ignorés sans lui ; ils passent avec une doublure de Home Assistant. **Non vérifié** : le comportement dans un vrai Home Assistant et sur un boiler réel.
 
 ## V1.7.716
 
