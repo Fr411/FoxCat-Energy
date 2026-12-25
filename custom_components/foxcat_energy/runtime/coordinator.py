@@ -1123,6 +1123,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             await self._watchdog()
             self._expire_boiler_override()
+            await self._stop_forced_heating_at_setpoint(self.snapshot())
         except Exception:  # pragma: no cover - ne jamais laisser la minuterie s'arrêter
             _LOGGER.exception("FoxCat core watchdog error")
 
@@ -1139,6 +1140,37 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.core_state["boiler_user_override"] = "AUTO"
             self.core_state["boiler_override_since"] = None
             self.reset_core(f"Commande forcée du boiler ({state}) expirée : retour à l'EMS automatique.")
+
+    # MÉTHODE : FoxCatEnergyCoordinator._forced_heating_done — Marche forcée : la consigne confort est-elle atteinte ?
+    def _forced_heating_done(self, override: str, snapshot: EnergySnapshot) -> bool:
+        probe_id = self.config.get(CONF_BOILER_TEMP_SENSOR)
+        return rules.forced_heating_done(
+            override,
+            snapshot.boiler_temp_c,
+            self.settings.get("boiler_temp_normal_c"),
+            probe_ok=bool(probe_id) and self._numeric_valid(probe_id) and not self._boiler_probe_blocked(),
+        )
+
+    # MÉTHODE : FoxCatEnergyCoordinator._stop_forced_heating_at_setpoint — Arrête la marche forcée à la consigne et rend la main à l'EMS
+    async def _stop_forced_heating_at_setpoint(self, snapshot: EnergySnapshot) -> bool:
+        """Appelée à chaque trame et par la minuterie de 15 s (donc aussi régulation coupée)."""
+        if not self._forced_heating_done(str(self.core_state.get("boiler_user_override", "AUTO")), snapshot):
+            return False
+        self.core_state["boiler_user_override"] = "AUTO"
+        self.core_state["boiler_override_since"] = None
+        setpoint = float(self.settings["boiler_temp_normal_c"])
+        reason = (
+            f"Marche forcée terminée : consigne {setpoint:.1f} °C atteinte "
+            f"({snapshot.boiler_temp_c:.1f} °C), retour à l'EMS automatique."
+        )
+        self.reset_core(reason)
+        # Thermostat laissé en chauffe : il est coupé même si la résistance ne tire rien à cet instant.
+        climate_id = self.config.get(CONF_BOILER_CLIMATE)
+        climate = self.hass.states.get(climate_id) if climate_id else None
+        if snapshot.boiler_on or (climate is not None and climate.state == "heat"):
+            await self.async_command_boiler(BOILER_STOP, reason, "UTILISATEUR")
+        self.async_set_updated_data(self._build_data())
+        return True
 
     # MÉTHODE : FoxCatEnergyCoordinator._on_metronome_watchdog — On metronome watchdog
     @callback
@@ -3286,6 +3318,10 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.reset_core("Sonde boiler indisponible : aucune commande de chauffe.")
             return
 
+        # Marche forcée : jamais de chauffe au-delà de la température de consigne.
+        if await self._stop_forced_heating_at_setpoint(snapshot):
+            return
+
         # Le délestage haute consommation est prioritaire sur les stratégies
         # énergétiques normales, mais reste inactif en mode Manuel.
         if (
@@ -4343,6 +4379,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.core_state["boiler_user_override"] = state
         self.core_state["boiler_override_since"] = None if state == "AUTO" else dt_util.now()
         now = dt_util.now()
+        refusal = "Commande utilisateur Boiler refusée par sécurité."
         if state == "AUTO":
             self.reset_core("Utilisateur : Boiler rendu à l'EMS automatique.")
             action = "BOILER_AUTO"
@@ -4363,6 +4400,16 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.core_state["boiler_user_override"] = "AUTO"
                 action = "BOILER_USER_START_BLOCKED"
                 ok = False
+            elif self._forced_heating_done(state, snap):
+                refusal = (
+                    f"Utilisateur : marche forcée inutile, eau à {snap.boiler_temp_c:.1f} °C "
+                    f"pour une consigne de {float(self.settings['boiler_temp_normal_c']):.1f} °C."
+                )
+                self.core_state["last_reason"] = refusal
+                self.core_state["boiler_user_override"] = "AUTO"
+                self.core_state["boiler_override_since"] = None
+                action = "BOILER_USER_START_BLOCKED"
+                ok = False
             else:
                 action = "BOILER_USER_START"
                 await self.async_command_boiler(BOILER_HEAT_45, "Utilisateur : démarrage Boiler forcé.", "UTILISATEUR")
@@ -4373,7 +4420,7 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.energy_bus.mark_processed(
             message_id, by="EMS", now=dt_util.now(),
-            reason="Commande utilisateur Boiler enregistrée." if ok else "Commande utilisateur Boiler refusée par sécurité.",
+            reason="Commande utilisateur Boiler enregistrée." if ok else refusal,
         )
         self.async_set_updated_data(self._build_data())
         return ok

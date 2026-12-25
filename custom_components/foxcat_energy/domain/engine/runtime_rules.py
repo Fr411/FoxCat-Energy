@@ -2,6 +2,7 @@
 
 * A-07 : lecture tolérante d'un attribut numérique (``None``, texte, absent).
 * A-13 : expiration d'une commande forcée du boiler (FORCE_ON / FORCE_OFF).
+* Marche forcée du boiler : arrêt quand la température de consigne est atteinte.
 * A-23 : action sur la prise d'une machine dont la gestion automatique est coupée.
 * A-27 : plages HP/HC écrites à partir des réglages, pas en dur.
 """
@@ -36,6 +37,19 @@ def override_expired(since: datetime | None, now: datetime, max_hours: Any = DEF
         # Origine inconnue (état restauré sans date) : on repart de maintenant plutôt que d'expirer d'office.
         return False
     return now - since >= timedelta(hours=limit)
+
+
+# FONCTION : forced_heating_done — La marche forcée du boiler a-t-elle atteint la consigne ?
+def forced_heating_done(override: Any, temperature_c: Any, setpoint_c: Any, *, probe_ok: bool = True) -> bool:
+    """Vrai quand la commande est FORCE_ON et que l'eau est à la température confort ou au-dessus.
+
+    Règle du producteur : pas de chauffe forcée au-delà de la température de consigne.
+    Sonde illisible, température ou consigne invalide : ``False``, le comportement antérieur s'applique.
+    """
+    if str(override) != "FORCE_ON" or not probe_ok:
+        return False
+    setpoint = attr_float(setpoint_c, 0.0)
+    return setpoint > 0 and attr_float(temperature_c, 0.0) >= setpoint
 
 
 # FONCTION : machine_socket_action — Commande à envoyer à la prise d'une machine (A-23)

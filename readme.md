@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.716** |
+| Version de l'intégration | **1.7.717** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -246,7 +246,7 @@ Comportement :
 - **Délestage** : le boiler peut être coupé pendant une pointe de consommation.
 - **Anti-légionelle (1.7.709)** : l'interrupteur « Anti-légionelle : programmer un cycle (heures creuses) » arme **un** cycle. En heures creuses d'un contrat bi-horaire, le boiler est piloté à la température du cycle (65 °C par défaut, 60 à 70 °C) ; FoxCat cumule le temps passé à « consigne − 1 °C » ou plus. Quand le **maintien minimum** (60 min par défaut, jamais moins) est atteint, le cycle se termine et l'interrupteur se **désarme tout seul** ; la date est mémorisée. Le maintien repart de zéro si les heures creuses se terminent ou si l'eau retombe de plus de 5 °C. Le cycle est refusé, avec la raison affichée, si le contrat n'a pas d'heures creuses, si le boiler est désactivé ou si la sécurité thermique est à moins de 2 °C de la consigne ; il est suspendu en mode Manuel ou régulation arrêtée. Sécurités, délestage, interverrouillage V2H et ordres de l'utilisateur gardent la priorité. Le **planificateur bi-horaire** expose le cycle (programmé, maintenant, maintien, début, fin estimée) et les dashboards 1.9.0 l'affichent dans une voie « Anti-légionelle » sous le boiler.
 - **Cohérence des températures (1.7.709)** : les consignes de confort et de boost sont plafonnées à « sécurité − 2 °C » (saisie, rechargement, profils). La sécurité n'est jamais relevée automatiquement.
-- **Commande forcée** (forcer la marche ou l'arrêt) : elle expire après 6 h par défaut (réglable, 0 = illimitée) et rend la main à l'EMS. Les vitesses de chauffe (10 °C/h) et de refroidissement (0,5 °C/h) servent au calcul du dernier failback et sont réglables.
+- **Commande forcée** (forcer la marche ou l'arrêt) : la **marche forcée s'arrête dès que l'eau atteint la température confort** (consigne), puis FoxCat repasse en automatique ; elle est refusée si l'eau est déjà à la consigne. Toute commande forcée expire après 6 h par défaut (réglable, 0 = illimitée) et rend la main à l'EMS. Les vitesses de chauffe (10 °C/h) et de refroidissement (0,5 °C/h) servent au calcul du dernier failback et sont réglables.
 
 ## 9. Onduleur et PRI / RRCR
 

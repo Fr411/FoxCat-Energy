@@ -162,7 +162,7 @@ Au premier battement du watchdog d'un nouveau jour local (ou à minuit) : archiv
 | Priorité | Cas | Intention |
 |---|---|---|
 | 1 | délestage actif et « couper le boiler » | ARRÊT (origine `PEAK_SHAVING`) |
-| 2 | override utilisateur **FORCE_ON** | `CHAUFFE_45`, sauf si sonde de sécurité ≥ seuil (alors ARRÊT) |
+| 2 | override utilisateur **FORCE_ON** | `CHAUFFE_45`, sauf si sonde de sécurité ≥ seuil (alors ARRÊT) ; eau ≥ consigne confort : ARRÊT et retour à `AUTO` avant toute décision (§ 9) |
 | 3 | override utilisateur **FORCE_OFF** | ARRÊT |
 | 4 | **V2H** actif | ARRÊT (interverrouillage, origine `V2H_INTERLOCK`) |
 | 5 | mode **Manuel** | `reset_core` : rien |
@@ -249,9 +249,22 @@ Déclenchée par un changement des capteurs de sécurité (puissance/températur
 |---|---|
 | `AUTO` | rend la main à l'EMS (`reset_core`) |
 | `FORCE_OFF` | arrêt immédiat ; maintenu à chaque trame |
-| `FORCE_ON` | refusé (retour à `AUTO`) si boiler désactivé ou sécurité atteinte ; sinon `CHAUFFE_45` immédiat |
+| `FORCE_ON` | refusé (retour à `AUTO`) si boiler désactivé ou sécurité atteinte ; sinon `CHAUFFE_45` immédiat ; refusé aussi si l'eau est déjà à la consigne confort (1.7.717) |
 
-Aucun délai d'expiration : un override reste actif jusqu'à retour manuel à `AUTO` (ou redémarrage : l'état est en mémoire).
+**Arrêt à la consigne (1.7.717)** — règle du producteur : *l'utilisateur demande une marche forcée ; pas de chauffe au-delà de la température de consigne ; arrêt quand la température de consigne est atteinte.*
+
+```text
+si override = FORCE_ON  ET  sonde du boiler lisible  ET  boiler_temp_c ≥ boiler_temp_normal_c (consigne confort)
+    → override = AUTO, ARRÊT du boiler (origine UTILISATEUR), l'EMS automatique reprend
+```
+
+- Règle pure : `runtime_rules.forced_heating_done` ; branchement : `_stop_forced_heating_at_setpoint`, appelé à chaque trame **et** par la minuterie de 15 s (donc aussi régulation coupée ou mode Manuel).
+- Le thermostat laissé en chauffe est coupé même si la résistance ne consomme rien à cet instant.
+- Repli identique : sonde absente ou illisible, consigne invalide → la règle ne s'applique pas.
+- Ne concerne que la marche forcée : boost solaire, anti-légionelle, sécurité, délestage et protection des machines sont inchangés. Revenu en `AUTO`, l'EMS peut donc relancer un boost solaire au-dessus de la consigne confort s'il le décide.
+- Tests : `tests/test_boiler_marche_forcee.py`.
+
+**Expiration (A-13)** : un override plus ancien que `boiler_override_max_h` (6 h par défaut, 0 = illimité) revient à `AUTO`. L'état est en mémoire : un redémarrage le remet à `AUTO`.
 
 ## 10. Événements annexes qui touchent la boucle
 
