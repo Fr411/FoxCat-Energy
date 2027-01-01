@@ -4,8 +4,9 @@
 
 - **Notifications (ajout).** Journal dans le moteur : changement de prix (ancien → nouveau), mise à jour FoxCat annoncée par Home Assistant, alertes de panne. Capteur « Notifications non lues » (détail en attribut), bouton « Marquer les notifications comme lues », quatre interrupteurs. Envoi au téléphone **désactivé par défaut** (même service que le bilan du soir). Les notifications persistantes existantes sont inchangées.
 - **Prix.** Annonce à partir de 0,01 €/kWh d'écart avec la dernière valeur annoncée, au plus une par jour ; première lecture silencieuse ; le passage heures pleines/creuses ne compte pas. Contrats dynamiques et Impact : pas d'annonce de prix.
-- **Dashboards 1.9.3** (tablette et mobile) : page « Notifications » et encadré en haut de l'Accueil tant qu'il reste du non lu (un encadré, pas une fenêtre surgissante). Un dashboard déjà installé garde l'ancien affichage tant qu'il n'est pas régénéré.
-- **Non vérifié** : dans un vrai Home Assistant (capteur, bouton, envoi au téléphone, détection de mise à jour) et dans un navigateur (rendu).
+- **Dashboards.** Aucun changement : à la demande du producteur, FoxCat mobile devient le seul dashboard de référence ; les dashboards tablette et mobile du dépôt restent des prototypes figés en 1.9.2 (rien n'est supprimé). La page « Notifications » viendra avec FoxCat mobile. En attendant, capteur, bouton et interrupteurs sont utilisables depuis Home Assistant.
+- **Règle de projet** « Dashboards » de `CLAUDE-IA.md` adaptée en conséquence.
+- **Non vérifié** : dans un vrai Home Assistant (capteur, bouton, envoi au téléphone, détection de mise à jour).
 
 ## V1.7.718
 

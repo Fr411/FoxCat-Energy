@@ -1,4 +1,4 @@
-"""Journal des notifications : prix, mise à jour, alertes (dashboards 1.9.3)."""
+"""Journal des notifications : prix, mise à jour, alertes (moteur seul)."""
 import importlib
 import sys
 import types
@@ -71,15 +71,6 @@ class JournalTests(unittest.TestCase):
         for n in range(notify.MAX_ITEMS + 5):
             journal.add("alerte", str(n), "", "a")
         self.assertEqual(len(journal.items), notify.MAX_ITEMS)
-
-
-class DashboardTests(unittest.TestCase):
-    def test_both_dashboards_have_the_page_and_the_home_popup(self):
-        for name in ("dashboard_v1.9.3.yaml", "dashboard_mobile_v1.9.3.yaml"):
-            text = (PKG / "dashboard" / "versions" / name).read_text(encoding="utf-8")
-            self.assertIn("path: notifications", text)
-            self.assertIn("## 🔔 Du nouveau", text)
-            self.assertLess(text.index("## 🔔 Du nouveau"), text.index("path: notifications"))
 
 
 if __name__ == "__main__":
