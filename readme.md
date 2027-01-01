@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Version de l'intégration | **1.7.718** |
+| Version de l'intégration | **1.7.719** |
 | Home Assistant minimal | **2025.1.0** |
 | Domaine | `foxcat_energy` |
 | Langue de configuration | Français |
@@ -361,7 +361,9 @@ FoxCat génère ses dashboards YAML dans `/config/foxcat_energy/` : `dashboard.y
 
 **Dashboards 1.9.0 (recommandés) : vue Planificateur.** Un onglet « Planificateur » (`dashboard_v1.9.0.yaml`) superpose sur une même frise 36 h le **tarif** (barres colorées par bande de prix, ou HP/HC en bi-horaire), les **fenêtres autorisées** de chaque machine (zones pointillées) et les **cycles planifiés** (barres pleines), avec le trait « Maintenant ». Les couloirs suivent la priorité : **1 Boiler, 2 Lave-vaisselle, 3 Lave-linge, 4 Sèche-linge** (rang de repli quand les priorités des machines sont égales ; une priorité réglée sur la machine prime). La vue lit le capteur « Planificateur dynamique » ou « Planificateur bi-horaire » selon le contrat. Le boiler est informatif : créneaux les moins chers en dynamique, heures creuses en bi-horaire. Les barres des cycles dessinent la **forme de consommation apprise** de la machine (Machine Learning) et les cartes indiquent « Appris sur N cycles · durée · énergie ». Les planificateurs utilisent durée, énergie et forme apprises à partir de 3 cycles mesurés. Une tuile **« Anti-légionelle · prochain cycle »** (1.7.710) s'ajoute aux indicateurs : date et heure du prochain cycle avec le délai restant, température et maintien demandés, maintien déjà tenu pendant le cycle, « Aucun cycle » quand rien n'est armé, raison quand le cycle est impossible, et date du dernier cycle terminé ; elle lit le plan bi-horaire et n'apparaît pas sans contrat bi-horaire. Aperçus : [`docs/PREVIEW_PLANIFICATEUR_DYNAMIQUE.png`](docs/PREVIEW_PLANIFICATEUR_DYNAMIQUE.png) et [`docs/PREVIEW_PLANIFICATEUR_BIHORAIRE.png`](docs/PREVIEW_PLANIFICATEUR_BIHORAIRE.png) (données de démonstration). Le **dashboard mobile 1.9.0** (`dashboard_mobile_v1.9.0.yaml`) reprend la même carte en mise en page téléphone, ouverte par la tuile « Planificateur » de l'Accueil ; les deux ajoutent une carte de réglages (interrupteurs « … pilote les machines », stabilité du plan). Sous la frise, la carte **« Prévision météo · conseil »** (tablette et mobile) affiche la courbe d'ensoleillement sur 36 h, le jour visé, la confiance, un conseil par usage et la fiabilité ; son bandeau indique « CONSEIL · NON APPLIQUÉ », ou « REPORT DU BOILER ACTIF » seulement quand le report optionnel s'applique, et elle ne modifie jamais les départs de la frise. Aperçus (données de démonstration) : [`docs/PREVIEW_CONSEIL_METEO_TABLETTE.png`](docs/PREVIEW_CONSEIL_METEO_TABLETTE.png) et [`docs/PREVIEW_CONSEIL_METEO_MOBILE.png`](docs/PREVIEW_CONSEIL_METEO_MOBILE.png).
 
-**Dashboards 1.9.2 (recommandés) : voir « Affichage du tableau de bord et appareils ajoutés » en fin de document.**
+**Le dashboard de référence est désormais FoxCat mobile (pas encore livré par l'intégration) ; les dashboards du dépôt sont des prototypes figés.**
+
+**Dashboards 1.9.2 : voir « Affichage du tableau de bord et appareils ajoutés » en fin de document.**
 
 **Dashboards 1.9.1 : versions en filigrane (1.7.715).** Les dashboards tablette et mobile 1.9.1 sont les copies des 1.9.0 actuels, configurateur du programmateur et carte « Power Profile » de l'onglet Machines compris (le 1.9.0 reste sélectionnable) avec, au pied de la page d'accueil, un filigrane discret `FOXCAT ENERGY · MOTEUR <version> · DASHBOARD TABLETTE|MOBILE <version>`. La version du moteur est lue en direct sur le capteur « Version moteur FoxCat Energy » (`diagnostic.engine_version`) et affiche « indisponible » si le capteur ne répond pas ; la version du dashboard est celle du fichier affiché. La carte Diagnostic de la tablette affiche aussi « Moteur … · Dashboard 1.9.1 ». Règle de projet : toute modification d'un dashboard crée une nouvelle version (tablette et mobile au même numéro) ; `const.py`, `manifest.json`, le nom du fichier, le manifeste du dashboard et le filigrane doivent concorder, ce que `tests/test_version_concordance.py` vérifie. Rendu non vérifié dans un navigateur.
 
@@ -415,3 +417,13 @@ Licence : voir [`Licence.md.txt`](Licence.md.txt).
 - Un appareil mesuré ajouté dans **Configurer → Équipements → Machines** apparaît tout seul dans la carte « Tous vos appareils » de la page Appareils.
 - **Configurer → Affichage du tableau de bord** : cases solaire, batterie, véhicule, machines. Elles ne changent que ce qui est affiché ; FoxCat mesure, régule et protège comme avant. Puis « Enregistrer et quitter ».
 - Après la mise à jour, régénérez le dashboard pour obtenir la version 1.9.2.
+
+## Notifications (1.7.719)
+
+FoxCat tient un journal : changement de prix (ancien et nouveau), mise à jour disponible, alertes de panne.
+
+- **Entités** : capteur « Notifications non lues » (détail dans l'attribut `notifications`), bouton « Marquer les notifications comme lues », quatre interrupteurs.
+- **Pas encore de page dans un dashboard** : elle viendra avec FoxCat mobile.
+- **Téléphone** : « Envoyer sur le téléphone » est désactivé par défaut et utilise le téléphone du bilan du soir (Configurer → Prévisions et IA).
+- **Prix** : à partir de 0,01 €/kWh d'écart, au plus une annonce par jour ; rien pour les contrats dynamiques ou Impact.
+- **Mise à jour** : seulement si Home Assistant expose une entité de mise à jour FoxCat (installation par HACS).

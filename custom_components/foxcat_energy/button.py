@@ -22,6 +22,14 @@ async def async_setup_entry(
         [
             FoxCatActionButton(
                 coordinator,
+                "notifications_lues",
+                "Marquer les notifications comme lues",
+                "mdi:bell-check-outline",
+                "diagnostic",
+                "notifications_read",
+            ),
+            FoxCatActionButton(
+                coordinator,
                 "analyser_solaire",
                 "Analyser la prévision solaire",
                 "mdi:weather-sunny-alert",
@@ -187,6 +195,9 @@ class FoxCatActionButton(FoxCatEntity, ButtonEntity):
 
         elif self._action == "simulate_high_price":
             self.coordinator.set_developer_price_simulation("high")
+
+        elif self._action == "notifications_read":
+            await self.coordinator.async_mark_notifications_read()
 
         elif self._action == "solar":
             await self.coordinator.async_analyze_solar(
