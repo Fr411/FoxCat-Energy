@@ -4,6 +4,7 @@ Une ligne par version : version, date, résumé en une phrase, lien vers la pull
 
 | Version | Date | Résumé | Pull request |
 |---|---|---|---|
+| 1.7.719 | 2027-01-01 | Notifications (prix, mise à jour, alertes), page dédiée et encadré sur l’Accueil, dashboards 1.9.3. | à venir |
 | 1.7.718 | 2027-01-01 | Appareils ajoutés affichés automatiquement, menu « Affichage du tableau de bord », dashboards 1.9.2. | [PR #113](https://github.com/Fr411/foxcat-energy/pull/113) |
 | 1.7.717 | 2026-12-25 | Boiler : la marche forcée s'arrête à la température de consigne et rend la main à l'EMS (changement de comportement) ; dashboards 1.9.1 inchangés. | [#112](https://github.com/Fr411/FoxCat-Energy/pull/112) |
 | 1.7.716 | 2026-12-22 | Foxy, première version : capteur avec une phrase sur ce que fait FoxCat, service pour lui poser une question (AI Task, lecture seule), carte d’essai 3D ; dashboards 1.9.1 inchangés. | [#111](https://github.com/Fr411/FoxCat-Energy/pull/111) |
