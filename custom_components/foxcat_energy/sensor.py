@@ -445,7 +445,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             FoxCatNumericSensor(c, f"appareil_{safe}_dynamic_jour", f"🔌 {appliance_name} • Consommation Dynamic aujourd’hui", "mdi:chart-timeline-variant", "accounting", lambda d, aid=appliance_id: d["accounting"]["today"]["appliances"].get(aid,{}).get("dynamic_kwh",0.0), UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
             FoxCatValueSensor(c, f"appareil_{safe}_tarif_actuel", f"🔌 {appliance_name} • Tarif actuel", "mdi:clock-check-outline", "accounting", lambda d: d["prices"].get("period","—")),
         ])
-    entities.append(FoxCatApplianceInventory(c), FoxCatNotifications(c))
+    entities.append(FoxCatApplianceInventory(c))
     # V1.6.152 — collecte passive des signatures machines. Les données brutes
     # restent dans le Store local; seules des synthèses légères sont exposées à HA.
     for machine in c.controllable_machines:
@@ -972,21 +972,6 @@ class FoxCatBreakerLoadSensor(FoxCatNumericSensor):
             "calibre_a": view.get("breaker_a"),
             "seuil_pct": view.get("limit_pct"),
         }
-
-
-class FoxCatNotifications(FoxCatEntity, SensorEntity):
-    """Nombre de notifications non lues ; le détail est dans les attributs."""
-
-    def __init__(self, coordinator) -> None:
-        super().__init__(coordinator, "notifications", "Notifications non lues", "mdi:bell-outline", "diagnostic")
-
-    @property
-    def native_value(self):
-        return self.coordinator.notifications.unread
-
-    @property
-    def extra_state_attributes(self):
-        return {"notifications": self.coordinator.notifications.items[:15]}
 
 
 class FoxCatApplianceInventory(FoxCatEntity, SensorEntity):

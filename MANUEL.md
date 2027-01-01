@@ -562,7 +562,7 @@ En haut de l'onglet **Machines** (dashboards 1.9.0 et 1.9.1, tablette et mobile)
 
 ### Version affichée en bas de l'Accueil (1.9.2)
 
-Au pied de la page d'accueil, une ligne discrète indique `FOXCAT ENERGY · MOTEUR 1.7.719 · DASHBOARD TABLETTE 1.9.2` (ou `MOBILE`). Elle vous permet de vérifier que le moteur et le dashboard sont bien ceux que vous attendez. Si le moteur affiche « indisponible », le capteur « Version moteur FoxCat Energy » ne répond pas : vérifiez l'intégration. Si la version du dashboard est ancienne après une mise à jour, régénérez le dashboard dans le sélecteur « Version du dashboard » (un dashboard déjà installé garde l'ancien affichage).
+Au pied de la page d'accueil, une ligne discrète indique `FOXCAT ENERGY · MOTEUR 1.7.718 · DASHBOARD TABLETTE 1.9.2` (ou `MOBILE`). Elle vous permet de vérifier que le moteur et le dashboard sont bien ceux que vous attendez. Si le moteur affiche « indisponible », le capteur « Version moteur FoxCat Energy » ne répond pas : vérifiez l'intégration. Si la version du dashboard est ancienne après une mise à jour, régénérez le dashboard dans le sélecteur « Version du dashboard » (un dashboard déjà installé garde l'ancien affichage).
 
 ### Carte « Prévision météo · conseil » (1.9.0)
 
@@ -666,13 +666,3 @@ Sauvegardez vos réglages avant d'expérimenter. Dans **Outils de développement
 - Un appareil mesuré ajouté dans **Configurer → Équipements → Machines** apparaît tout seul dans la carte « Tous vos appareils » de la page Appareils.
 - **Configurer → Affichage du tableau de bord** : cases solaire, batterie, véhicule, machines. Elles ne changent que ce qui est affiché ; FoxCat mesure, régule et protège comme avant. Puis « Enregistrer et quitter ».
 - Après la mise à jour, régénérez le dashboard pour obtenir la version 1.9.2.
-
-## Notifications (1.7.719)
-
-FoxCat tient un journal : changement de prix (ancien et nouveau), mise à jour disponible, alertes de panne.
-
-- **Entités** : capteur « Notifications non lues » (détail dans l'attribut `notifications`), bouton « Marquer les notifications comme lues », quatre interrupteurs.
-- **Pas encore de page dans un dashboard** : elle viendra avec FoxCat mobile.
-- **Téléphone** : « Envoyer sur le téléphone » est désactivé par défaut et utilise le téléphone du bilan du soir (Configurer → Prévisions et IA).
-- **Prix** : à partir de 0,01 €/kWh d'écart, au plus une annonce par jour ; rien pour les contrats dynamiques ou Impact.
-- **Mise à jour** : seulement si Home Assistant expose une entité de mise à jour FoxCat (installation par HACS).

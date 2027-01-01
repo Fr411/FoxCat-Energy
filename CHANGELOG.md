@@ -1,12 +1,8 @@
-# Changelog — FoxCat Energy V1.7.719
+# Changelog — FoxCat Energy V1.7.718
 
-## V1.7.719
+## 01/01/2027 — retrait de la version 1.7.719
 
-- **Notifications (ajout).** Journal dans le moteur : changement de prix (ancien → nouveau), mise à jour FoxCat annoncée par Home Assistant, alertes de panne. Capteur « Notifications non lues » (détail en attribut), bouton « Marquer les notifications comme lues », quatre interrupteurs. Envoi au téléphone **désactivé par défaut** (même service que le bilan du soir). Les notifications persistantes existantes sont inchangées.
-- **Prix.** Annonce à partir de 0,01 €/kWh d'écart avec la dernière valeur annoncée, au plus une par jour ; première lecture silencieuse ; le passage heures pleines/creuses ne compte pas. Contrats dynamiques et Impact : pas d'annonce de prix.
-- **Dashboards.** Aucun changement : à la demande du producteur, FoxCat mobile devient le seul dashboard de référence ; les dashboards tablette et mobile du dépôt restent des prototypes figés en 1.9.2 (rien n'est supprimé). La page « Notifications » viendra avec FoxCat mobile. En attendant, capteur, bouton et interrupteurs sont utilisables depuis Home Assistant.
-- **Règle de projet** « Dashboards » de `CLAUDE-IA.md` adaptée en conséquence.
-- **Non vérifié** : dans un vrai Home Assistant (capteur, bouton, envoi au téléphone, détection de mise à jour).
+La 1.7.719 empêchait le chargement de tous les capteurs (erreur dans `sensor.py`). Son code de notifications est retiré à la demande du producteur ; le code revient à la 1.7.718. La règle « FoxCat mobile est la référence » est conservée.
 
 ## V1.7.718
 

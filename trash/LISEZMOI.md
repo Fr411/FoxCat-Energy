@@ -14,5 +14,6 @@ Rien ici n'est utilisé par l'intégration ni par les tests. Les fichiers sont d
 | `dashboard.yaml.yaml` | Ancien dashboard orphelin (430 Ko) à la racine, référencé nulle part |
 | `custom_components/foxcat_energy/coordinator.py`, `vpp.py` | Anciennes copies mortes : le moteur actif est `runtime/coordinator.py` et `trading/vpp.py` (le CHANGELOG annonçait déjà leur suppression) |
 | `Tab Dash.yaml` | Ancien fichier de travail du dashboard tablette (vues `panel`), remplacé par `custom_components/foxcat_energy/dashboard/versions/dashboard_v1.8.0.yaml`, la version livrée à l’installation |
+| `notifications.py`, `test_notifications.py` | Journal de notifications de la 1.7.719, retiré à la demande du producteur (01/01/2027) : la version ne démarrait pas (erreur dans `sensor.py`) |
 
 Les fichiers `__pycache__` qui étaient suivis par git ont été retirés de l'index (ils sont déjà dans `.gitignore`).
