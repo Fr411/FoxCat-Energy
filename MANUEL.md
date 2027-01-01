@@ -560,9 +560,9 @@ Choisissez la version **1.9.2 • Tablette** (ou **1.9.2 • Mobile** : tuile «
 
 En haut de l'onglet **Machines** (dashboards 1.9.0 et 1.9.1, tablette et mobile) : les courbes du jour de la puissance solaire, de la maison, du prélèvement et de la réinjection, puis l'utilisation de chaque appareil en heures pleines et creuses, en **barres** ou en **roue** (deux boutons dans l'en-tête de la carte). Sans donnée, elle affiche « Aucune consommation d'appareil enregistrée aujourd'hui ». Seules les valeurs du jour existent. Régénérez le dashboard pour l'obtenir.
 
-### Version affichée en bas de l'Accueil (1.9.1)
+### Version affichée en bas de l'Accueil (1.9.2)
 
-Au pied de la page d'accueil, une ligne discrète indique `FOXCAT ENERGY · MOTEUR 1.7.715 · DASHBOARD TABLETTE 1.9.1` (ou `MOBILE`). Elle vous permet de vérifier que le moteur et le dashboard sont bien ceux que vous attendez. Si le moteur affiche « indisponible », le capteur « Version moteur FoxCat Energy » ne répond pas : vérifiez l'intégration. Si la version du dashboard est ancienne après une mise à jour, régénérez le dashboard dans le sélecteur « Version du dashboard » (un dashboard déjà installé garde l'ancien affichage).
+Au pied de la page d'accueil, une ligne discrète indique `FOXCAT ENERGY · MOTEUR 1.7.718 · DASHBOARD TABLETTE 1.9.2` (ou `MOBILE`). Elle vous permet de vérifier que le moteur et le dashboard sont bien ceux que vous attendez. Si le moteur affiche « indisponible », le capteur « Version moteur FoxCat Energy » ne répond pas : vérifiez l'intégration. Si la version du dashboard est ancienne après une mise à jour, régénérez le dashboard dans le sélecteur « Version du dashboard » (un dashboard déjà installé garde l'ancien affichage).
 
 ### Carte « Prévision météo · conseil » (1.9.0)
 
