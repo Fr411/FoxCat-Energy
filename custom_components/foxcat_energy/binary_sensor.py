@@ -6,6 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
+from .inventory import displayed
 from .runtime.coordinator import FoxCatEnergyCoordinator
 from .entity import FoxCatEntity
 
@@ -29,6 +30,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             FoxCatBinary(c, "conflit_legacy", "Automatisation FoxCat legacy active", "mdi:alert-decagram-outline", "diagnostic", lambda d: d["legacy_conflict"], BinarySensorDeviceClass.PROBLEM),
             FoxCatBinary(c, "fenetre_machines", "Fenêtre alimentation machines", "mdi:clock-check-outline", "machines", lambda d: any(d["machine_window"].values())),
             FoxCatBinary(c, "fenetre_prix_favorable_day_ahead", "Fenêtre prix favorable Day-Ahead", "mdi:cash-clock", "pricing", lambda d: bool(d.get("economic", {}).get("day_ahead", {}).get("active") and d.get("economic", {}).get("day_ahead", {}).get("favorable_now"))),
+            FoxCatBinary(c, "affichage_solaire", "Affichage solaire", "mdi:eye-outline", "diagnostic", lambda d: displayed(c.config, "display_solar")),
+            FoxCatBinary(c, "affichage_batterie", "Affichage batterie", "mdi:eye-outline", "diagnostic", lambda d: displayed(c.config, "display_battery")),
+            FoxCatBinary(c, "affichage_vehicule", "Affichage véhicule", "mdi:eye-outline", "diagnostic", lambda d: displayed(c.config, "display_vehicle")),
+            FoxCatBinary(c, "affichage_machines", "Affichage machines", "mdi:eye-outline", "diagnostic", lambda d: displayed(c.config, "display_machines")),
         ]
     )
 

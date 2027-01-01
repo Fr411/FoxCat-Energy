@@ -1,4 +1,11 @@
-# Changelog — FoxCat Energy V1.7.717
+# Changelog — FoxCat Energy V1.7.718
+
+## V1.7.718
+
+- **Appareils ajoutés : affichés automatiquement.** Nouveau capteur « Appareils suivis » (attribut `appliances` : nom, énergie et coût du jour) et carte « Tous vos appareils » sur la page Appareils, tablette et mobile. Un appareil mesuré ajouté dans les options y apparaît sans toucher au dashboard.
+- **Nouveau menu « Affichage du tableau de bord ».** Cases solaire, batterie, véhicule, machines (toutes cochées par défaut). Elles ne changent **que l'affichage** : mesure, régulation et protections inchangées. Réseau et protections non masquables. Limites : sur mobile, batterie et véhicule n'ont pas de page dédiée ; l'Accueil garde ses résumés ; les boutons de commande restent affichés.
+- **Dashboards 1.9.2** (1.9.1 reste sélectionnable). Un dashboard déjà installé garde l'ancien affichage tant qu'il n'est pas régénéré.
+- **Non vérifié** : dans un vrai Home Assistant (capteurs, menu, masquage des cartes).
 
 ## V1.7.717
 

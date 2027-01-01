@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 DOMAIN = "foxcat_energy"
-VERSION = "1.7.717"
+VERSION = "1.7.718"
 PLATFORMS = ["sensor", "binary_sensor", "switch", "select", "number", "time", "button"]
 DEFAULT_DYNAMIC_HIGH_POSITION_PCT = 70.0
 
@@ -26,6 +26,7 @@ OFFICIAL_MENU_STEPS = (
     "equipment",
     "peak_shaving",
     "ia",
+    "display",
     "about",
     "finish",
 )
