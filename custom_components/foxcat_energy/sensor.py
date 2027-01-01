@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .inventory import appliance_definitions, appliance_inventory
 from .const import (
     ACCOUNTING_APPLIANCE_LABELS,
     DOMAIN,
@@ -431,13 +432,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     ])
 
     # Un jeu de capteurs est créé automatiquement pour chaque appareil FoxCat mesuré.
-    appliance_defs = list(ACCOUNTING_APPLIANCE_LABELS.items())
-    known_appliances = set(ACCOUNTING_APPLIANCE_LABELS)
-    appliance_defs.extend(
-        (machine.machine_id, machine.name)
-        for machine in c.machines
-        if machine.power_sensor and machine.machine_id not in known_appliances
-    )
+    appliance_defs = appliance_definitions(c.machines)
     for appliance_id, appliance_name in appliance_defs:
         safe = appliance_id.replace(" ", "_").lower()
         entities.extend([
@@ -450,6 +445,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             FoxCatNumericSensor(c, f"appareil_{safe}_dynamic_jour", f"🔌 {appliance_name} • Consommation Dynamic aujourd’hui", "mdi:chart-timeline-variant", "accounting", lambda d, aid=appliance_id: d["accounting"]["today"]["appliances"].get(aid,{}).get("dynamic_kwh",0.0), UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
             FoxCatValueSensor(c, f"appareil_{safe}_tarif_actuel", f"🔌 {appliance_name} • Tarif actuel", "mdi:clock-check-outline", "accounting", lambda d: d["prices"].get("period","—")),
         ])
+    entities.append(FoxCatApplianceInventory(c))
     # V1.6.152 — collecte passive des signatures machines. Les données brutes
     # restent dans le Store local; seules des synthèses légères sont exposées à HA.
     for machine in c.controllable_machines:
@@ -976,3 +972,22 @@ class FoxCatBreakerLoadSensor(FoxCatNumericSensor):
             "calibre_a": view.get("breaker_a"),
             "seuil_pct": view.get("limit_pct"),
         }
+
+
+class FoxCatApplianceInventory(FoxCatEntity, SensorEntity):
+    """Liste des appareils comptabilisés, lue par les tableaux de bord."""
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "inventaire_appareils", "Appareils suivis", "mdi:format-list-bulleted", "diagnostic")
+
+    def _rows(self):
+        today = ((self.coordinator.data or {}).get("accounting", {}).get("today", {}).get("appliances", {}))
+        return appliance_inventory(self.coordinator.machines, today)
+
+    @property
+    def native_value(self):
+        return len(self._rows())
+
+    @property
+    def extra_state_attributes(self):
+        return {"appliances": self._rows()}

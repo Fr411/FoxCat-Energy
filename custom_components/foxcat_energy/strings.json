@@ -320,6 +320,7 @@
           "equipment": "Équipements",
           "peak_shaving": "Protection",
           "ia": "Prévisions et IA",
+          "display": "Affichage du tableau de bord",
           "about": "À propos du fonctionnement",
           "finish": "✓ Enregistrer et quitter"
         }
@@ -995,6 +996,16 @@
           "grid_capacity_eur_per_kw_year": "Utilisé avec « Pointe mensuelle » : montant annuel par kW de pointe.",
           "grid_capacity_min_kw": "Utilisé avec « Pointe mensuelle » : le minimum facturé même si la pointe est plus basse (2,5 kW en Flandre).",
           "grid_prosumer_eur_per_year": "Redevance d'utilisation du réseau pour les panneaux solaires, ramenée à l'année."
+        }
+      },
+      "display": {
+        "title": "Affichage du tableau de bord",
+        "description": "Ceci change seulement ce qui est affiché. FoxCat continue de mesurer, de réguler et de protéger l’installation. Le réseau et les protections restent toujours visibles.",
+        "data": {
+          "display_solar": "Montrer le solaire",
+          "display_battery": "Montrer la batterie",
+          "display_vehicle": "Montrer le véhicule électrique",
+          "display_machines": "Montrer les machines"
         }
       }
     },

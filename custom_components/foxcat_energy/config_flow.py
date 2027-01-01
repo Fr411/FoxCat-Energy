@@ -12,6 +12,7 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
+from .inventory import DISPLAY_KEYS
 from .const import (
     CONF_AI_TASK,
     CONF_DAILY_REPORT_NOTIFY,
@@ -773,7 +774,12 @@ def _heating_schema() -> vol.Schema:
     )
 
 
+def _display_schema() -> vol.Schema:
+    return vol.Schema({vol.Required(key, default=True): bool for key in DISPLAY_KEYS})
+
+
 _SCHEMA_BUILDERS = {
+    "display": _display_schema,
     "sources": _sources_schema,
     "boiler": _boiler_schema,
     "pri": _pri_schema,
@@ -1265,6 +1271,10 @@ class FoxCatEnergyOptionsFlow(config_entries.OptionsFlow):
     # MÉTHODE : FoxCatEnergyOptionsFlow.async_step_sources — traitement asynchrone : step sources
     async def async_step_sources(self, user_input=None):
         return await self._section("sources", user_input)
+
+    # MÉTHODE : FoxCatEnergyOptionsFlow.async_step_display — ce que les tableaux de bord montrent
+    async def async_step_display(self, user_input=None):
+        return await self._section("display", user_input)
 
     # MÉTHODE : FoxCatEnergyOptionsFlow._info_section — Info section
     async def _info_section(self, step_id: str, user_input=None, return_step: str = "init"):
