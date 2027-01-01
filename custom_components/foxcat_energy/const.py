@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 DOMAIN = "foxcat_energy"
-VERSION = "1.7.719"
+VERSION = "1.7.718"
 PLATFORMS = ["sensor", "binary_sensor", "switch", "select", "number", "time", "button"]
 DEFAULT_DYNAMIC_HIGH_POSITION_PCT = 70.0
 
@@ -330,11 +330,6 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "dynamic_planner_hysteresis_pct": 5.0,
     "backup_on_offline_enabled": True, "backup_offline_delay_min": 2.0,
     "health_alerts_enabled": True,
-    # Journal des notifications ; l'envoi au téléphone reste désactivé par défaut.
-    "notify_price_change_enabled": True,
-    "notify_update_enabled": True,
-    "notify_health_enabled": True,
-    "notifications_push_enabled": False,
     "dynamic_favorable_position_pct": 30.0,
     "dynamic_high_position_pct": DEFAULT_DYNAMIC_HIGH_POSITION_PCT,
     "solar_forecast_arbitrage": True,
@@ -547,10 +542,6 @@ SWITCH_DEFINITIONS = {
     "bihoraire_planner_enabled": ("Planificateur bi-horaire pilote les machines", "mdi:calendar-clock"),
     "backup_on_offline_enabled": ("Mode Backup si Internet coupé", "mdi:cloud-off-outline"),
     "health_alerts_enabled": ("Alertes de panne FoxCat (notifications)", "mdi:bell-alert-outline"),
-    "notify_price_change_enabled": ("Notifications · changement de prix", "mdi:cash-sync"),
-    "notify_update_enabled": ("Notifications · mise à jour disponible", "mdi:update"),
-    "notify_health_enabled": ("Notifications · alertes de panne", "mdi:alert-circle-outline"),
-    "notifications_push_enabled": ("Notifications · envoyer sur le téléphone", "mdi:cellphone-message"),
     "solar_forecast_arbitrage": ("Arbitrage prévision solaire", "mdi:weather-sunny-clock"),
     "weather_advice_enabled": ("Conseil météo (consultatif)", "mdi:weather-partly-cloudy"),
     "weather_boiler_hold_enabled": ("Météo : reporter la chauffe réseau du boiler si soleil prévu (expérimental)", "mdi:weather-sunny-alert"),

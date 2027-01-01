@@ -182,7 +182,6 @@ from ..domain.engine import pri_feedback as pri_feedback_logic
 from ..domain.engine import boiler_probe as probe_logic
 from ..domain.engine import runtime_rules as rules
 from ..domain import health as health_logic
-from ..domain import notifications as notify_logic
 from ..domain import error_journal as journal_logic
 from ..domain.engine import boiler_execution as exec_logic
 from ..domain.tariff.tariff import distribution_period, is_offpeak, price_status, tariff_boundaries, tariff_period
@@ -405,7 +404,6 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.health_tracker = health_logic.AlertTracker()
         self.boiler_probe_guard = probe_logic.BoilerProbeGuard()
         self._health_notified: set[str] = set()
-        self.notifications = notify_logic.NotificationJournal()
         # Journal des erreurs : un par moteur et un global (sauvegardé, borné).
         self.error_journal = journal_logic.ErrorJournal()
         self._health_titles: dict[str, tuple[str, str]] = {}
@@ -629,10 +627,6 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         super().async_set_updated_data(data)
         self._sync_health_notifications(data.get("health"))
-        try:
-            self._sync_journal_notifications(data)
-        except Exception:  # pragma: no cover - une notification ne doit jamais gêner la régulation
-            _LOGGER.warning("Notifications FoxCat ignorées pour ce cycle.", exc_info=True)
         if not bool(self.settings.get("persistent_status_notification_enabled", True)):
             return
         signature = self._status_notification_signature(data)
@@ -643,65 +637,6 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._status_notification_task = self.hass.async_create_task(
             self.async_refresh_persistent_status_notification(data)
         )
-
-    # MÉTHODE : FoxCatEnergyCoordinator._sync_journal_notifications — Journal : prix, mise à jour, alertes
-    def _sync_journal_notifications(self, data: dict[str, Any]) -> None:
-        """Ajoute les nouveautés au journal, puis les envoie au téléphone si demandé. Aucune commande d'appareil."""
-        at = dt_util.now().isoformat(timespec="minutes")
-        journal = self.notifications
-        added: list[dict[str, Any]] = []
-        before = (dict(journal.price_references), journal.update_seen, set(journal.alerts_seen))
-        prices = data.get("prices") or {}
-        # Contrat dynamique : le prix change chaque heure, ce n'est pas un changement de grille.
-        structure = prices.get("tariff_structure")
-        if (
-            self.settings.get("notify_price_change_enabled", True)
-            and not prices.get("dynamic_compatible")
-            and structure in {TARIFF_STRUCTURE_TOU, TARIFF_STRUCTURE_SIMPLE}
-        ):
-            grid = (
-                {"Heures pleines": prices.get("hp_price"), "Heures creuses": prices.get("hc_price")}
-                if structure == TARIFF_STRUCTURE_TOU
-                else {"Prix du kWh": prices.get("active_buy")}
-            )
-            if item := journal.check_prices(grid, at, str(prices.get("distribution_period"))):
-                added.append(item)
-        if self.settings.get("notify_update_enabled", True):
-            for state in self.hass.states.async_all("update"):
-                title = f"{state.entity_id} {state.attributes.get('title', '')}".lower()
-                if "foxcat" in title and state.state == "on":
-                    if item := journal.check_update(
-                        state.attributes.get("installed_version"), state.attributes.get("latest_version"), at
-                    ):
-                        added.append(item)
-        if self.settings.get("notify_health_enabled", True) and self.settings.get("health_alerts_enabled", True):
-            added.extend(journal.check_alerts((data.get("health") or {}).get("alerts", []), at))
-        if added or before != (journal.price_references, journal.update_seen, journal.alerts_seen):
-            self.hass.async_create_task(self._async_save())
-        if added and self.settings.get("notifications_push_enabled", False):
-            self.hass.async_create_task(self._async_push_notifications(added))
-
-    # MÉTHODE : FoxCatEnergyCoordinator._async_push_notifications — Envoi sur le téléphone
-    async def _async_push_notifications(self, items: list[dict[str, Any]]) -> None:
-        target = report_logic.normalize_notify_service(self.config.get(CONF_DAILY_REPORT_NOTIFY))
-        if not target or not self.hass.services.has_service(target[0], target[1]):
-            return
-        for item in items:
-            try:
-                await self.hass.services.async_call(
-                    target[0], target[1],
-                    {"title": f"{self.installation_name} — {item['titre']}", "message": item["message"],
-                     "data": {"tag": f"foxcat_{item['type']}_{item['id']}"}},
-                    blocking=True,
-                )
-            except Exception:
-                _LOGGER.warning("Notification FoxCat non envoyée au téléphone.", exc_info=True)
-
-    # MÉTHODE : FoxCatEnergyCoordinator.async_mark_notifications_read — Tout marquer comme lu
-    async def async_mark_notifications_read(self) -> None:
-        self.notifications.mark_all_read()
-        await self._async_save()
-        self.async_update_listeners()
 
     # MÉTHODE : FoxCatEnergyCoordinator.async_initialize — traitement asynchrone : initialize
     async def async_initialize(self) -> None:
@@ -764,7 +699,6 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if isinstance(sf, dict):
                 self.solar_forecast = SolarForecast(**{k: sf.get(k, getattr(SolarForecast(), k)) for k in SolarForecast.__dataclass_fields__})
             self.error_journal.restore(stored.get("error_journal"))
-            self.notifications.restore(stored.get("notifications"))
             journal = stored.get("weather_journal")
             if isinstance(journal, dict):
                 self.weather_journal = {
@@ -890,7 +824,6 @@ class FoxCatEnergyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "heating_setpoint_tracks": self.heating_setpoint_tracks,
                 "weather_journal": self.weather_journal,
                 "error_journal": self.error_journal.dump(),
-                "notifications": self.notifications.dump(),
                 "solar_forecast": {
                     "available": self.solar_forecast.available,
                     "start": self.solar_forecast.start,
